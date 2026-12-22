@@ -1,5 +1,10 @@
 # cst-studio-cli
 
+[![PyPI version](https://img.shields.io/pypi/v/cst-studio-cli.svg)](https://pypi.org/project/cst-studio-cli/)
+[![Python versions](https://img.shields.io/pypi/pyversions/cst-studio-cli.svg)](https://pypi.org/project/cst-studio-cli/)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/hessian-mat/cst-studio-cli/blob/main/LICENSE)
+[![CI](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml)
+
 A command-line interface for driving **CST Studio Suite** — project lifecycle, geometry,
 materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and result export.
 
@@ -13,7 +18,7 @@ materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and resu
 ## Installation
 
 ```shell
-pip install cst-studio-cli
+uv tool install cst-studio-cli    # or pip install cst-studio-cli
 ```
 
 For development, clone and sync the environment:
