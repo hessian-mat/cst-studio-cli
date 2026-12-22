@@ -1,0 +1,279 @@
+# Workflows
+
+Recipes for common tasks. Every command below assumes CST is running with the target project
+open (see `cst-cli env launch`); replace
+`D:/work/patch.cst` with your project path. For the complete parameter list of any command
+use `cst-cli <command> --help` or see `cst-cli tool list`.
+
+## Project lifecycle
+
+```shell
+cst-cli project create --project-path D:/work/patch.cst --project-type mws
+cst-cli project open --project-path D:/work/patch.cst
+cst-cli project info --project-path D:/work/patch.cst
+cst-cli project list
+cst-cli project tree --project-path D:/work/patch.cst        # optional --path "Components"
+cst-cli project verify --project-path D:/work/patch.cst      # sole open project check
+
+cst-cli project units --project-path D:/work/patch.cst --length mm --frequency GHz
+cst-cli project frequency --project-path D:/work/patch.cst --f-min 1 --f-max 10
+cst-cli project bounding-box --project-path D:/work/patch.cst --enabled true
+cst-cli project postprocess --project-path D:/work/patch.cst --operation vswr --enabled true
+
+cst-cli project save --project-path D:/work/patch.cst
+cst-cli project save --project-path D:/work/patch.cst --output D:/work/patch_v2.cst
+cst-cli project close --project-path D:/work/patch.cst --save
+```
+
+- `project create` accepts `--project-type` in `mws`, `ems`, `ps`, `mps`, `cs`, `pcbs`, `ds`.
+- `project verify` fails unless the target is the only project open in the Design
+  Environment — call it before batch writes if other projects might be open.
+- `project wait-unlocked --project-path ...` waits for `.lok` files to disappear (for
+  example after another CST process closed the project).
+- `project rebuild-model --project-path ...` replays history after parameter changes without
+  starting the solver (`--full-rebuild true` replays everything and drops results).
+- `project capture-view --project-path ... --preset-name Isometric` saves a PNG and JSON
+  metadata under `<project_dir>/exports/screenshots/`; `--preset-name
+  Isometric,Front,Top` captures several views, `--mode inline` returns base64.
+
+## Parameters
+
+Dimensions across the geometry and port tools accept numbers **or CST parameter
+expressions** (`L/2`, `-w/2`, `2*pi*r`). Quote values that start with `-` using
+`--flag=value`.
+
+```shell
+cst-cli parameter set --project-path D:/work/patch.cst --name L --value 20
+cst-cli parameter set --project-path D:/work/patch.cst --name W --value 12
+cst-cli parameter set-batch --project-path D:/work/patch.cst \
+  --names L --names W --names h --values 20 --values 12 --values 0.035
+cst-cli parameter list --project-path D:/work/patch.cst
+cst-cli parameter get --project-path D:/work/patch.cst --name L
+cst-cli parameter delete --project-path D:/work/patch.cst --name h
+```
+
+`set-batch` writes all parameters in one `StoreParameters` history step, so dependent
+expressions resolve together. After changing parameters that drive existing geometry, call
+`project rebuild-model`.
+
+## Geometry
+
+```shell
+# Primitives (all bounds accept parameter expressions)
+cst-cli geometry create brick --project-path D:/work/patch.cst --name patch \
+  --x-min=-L/2 --x-max=L/2 --y-min=-W/2 --y-max=W/2 --z-min 0 --z-max 0.035
+cst-cli geometry create cylinder --project-path D:/work/patch.cst --name via \
+  --axis z --outer-radius 0.5 --range-min 0 --range-max 1.6
+cst-cli geometry create component --project-path D:/work/patch.cst --name feed
+
+# Inspect and validate
+cst-cli geometry list --project-path D:/work/patch.cst --include-details true
+cst-cli geometry validate --project-path D:/work/patch.cst --solid patch
+
+# Booleans (solids are 'component:solid')
+cst-cli geometry subtract --project-path D:/work/patch.cst \
+  --target component1:patch --tool component1:via
+
+# Transforms
+cst-cli geometry transform translate --project-path D:/work/patch.cst \
+  --solid component1:patch --dx 0 --dy 0 --dz 1.6 --copy true
+cst-cli geometry transform rotate --project-path D:/work/patch.cst \
+  --solid component1:patch --axis z --angle-deg 45
+
+# Edits and exchange
+cst-cli geometry rename --project-path D:/work/patch.cst --solid component1:patch --new-name component1:patch_top
+cst-cli geometry set-color --project-path D:/work/patch.cst --solid component1:patch --color-r 1.0 --color-g 0.5 --color-b 0.0
+cst-cli geometry delete --project-path D:/work/patch.cst --solid component1:via
+cst-cli geometry export --project-path D:/work/patch.cst --file-format stp --output D:/work/patch.stp
+cst-cli geometry import --project-path D:/work/patch.cst --file-format stp --file-path D:/work/in.stp --component Import
+```
+
+The geometry group also covers cones, spheres, tori, elliptical cylinders, wires,
+2D rectangles and polygons, analytical curves, faces, extrudes, polygon-extrudes, lofts,
+horns, unions/intersections/inserts, mirrors and scaling. See the `geometry` section of
+`cst-cli tool list`. `geometry validate` rejects sheets, hybrid objects and solids
+with zero volume; pass `--check-intersections true` to detect overlaps or cell overflow.
+
+## Materials
+
+```shell
+cst-cli material list --source library                   # installed CST library
+cst-cli material list --source bundled --type substrate  # bundled JSON database
+cst-cli material list --source project --detail full --project-path D:/work/patch.cst
+cst-cli material info --name FR-4 --source bundled
+
+cst-cli material load --project-path D:/work/patch.cst --library-name "FR-4 (lossy)"
+cst-cli material create --project-path D:/work/patch.cst --name substrate \
+  --model basic --epsilon 4.4 --tan-d-e 0.02 --mu 1.0
+cst-cli material assign --project-path D:/work/patch.cst \
+  --solid component1:patch --material substrate
+cst-cli material delete --project-path D:/work/patch.cst --name substrate
+```
+
+`material create --model` supports `basic`, `lossy_metal`, `anisotropic`, `debye`,
+`lorentz`, `drude`, `ferrite`, `cole_cole` and `temp_dependent`; the relevant fields for
+each model are listed in the `material create` reference. The bundled database lives in
+`src/cst_studio_cli/data/materials/` (`common_metals`, `common_dielectrics`, `substrates`,
+`ferrites`) and works without a CST installation.
+
+## Ports and boundaries
+
+```shell
+cst-cli port create waveguide --project-path D:/work/patch.cst --port-number 1 \
+  --orientation zmin --x-min=-L/2 --x-max=L/2 --y-min=-W/2 --y-max=W/2 --z-min 0 --z-max 0
+cst-cli port create discrete --project-path D:/work/patch.cst --port-number 2 \
+  --x1 0 --y1 0 --z1 0 --x2 0 --y2 0 --z2 1.6
+cst-cli port list --project-path D:/work/patch.cst
+cst-cli port delete --project-path D:/work/patch.cst --port-number 2
+
+cst-cli boundary conditions --project-path D:/work/patch.cst \
+  --x-min electric --x-max electric --y-min electric --y-max electric \
+  --z-min electric --z-max expanded_open
+cst-cli boundary space --project-path D:/work/patch.cst \
+  --x-min-space 10 --x-max-space 10 --y-min-space 10 --y-max-space 10 --z-min-space 10 --z-max-space 20
+cst-cli boundary symmetry --project-path D:/work/patch.cst --x-plane electric
+cst-cli boundary unit-cell --project-path D:/work/patch.cst --fit-to-bounding-box true --with-floquet true
+cst-cli boundary periodic --project-path D:/work/patch.cst --phase-x-deg 0 --phase-y-deg 0
+```
+
+Boundary type choices for each face: `electric`, `magnetic`, `tangential`, `normal`, `open`,
+`expanded_open`, `periodic`, `conducting_wall`, `unit_cell`. Symmetries: `none`, `electric`,
+`magnetic`. Ports also cover lumped RLC elements, plane-wave excitation, Floquet and
+multipin waveguide ports (`port create ...`).
+
+## Mesh
+
+```shell
+cst-cli mesh type --project-path D:/work/patch.cst --mesh-type tetrahedral
+cst-cli mesh density --project-path D:/work/patch.cst \
+  --steps-per-wave-near 10 --steps-per-wave-far 5
+cst-cli mesh adaptive --project-path D:/work/patch.cst --enabled true --max-passes 6 --threshold 0.01
+cst-cli mesh refinement --project-path D:/work/patch.cst --solid component1:patch --refinement-factor 2
+cst-cli mesh info --project-path D:/work/patch.cst
+cst-cli mesh quality --project-path D:/work/patch.cst
+```
+
+Other mesh commands: `mesh pml`, `mesh min-step`, `mesh fpbavoid`, `mesh fixpoint`,
+`mesh group`.
+
+## Solver, monitors and simulation
+
+```shell
+cst-cli solver type --project-path D:/work/patch.cst --solver-type "HF Time Domain"
+cst-cli solver td --project-path D:/work/patch.cst --accuracy -40 --stimulation-port 1
+cst-cli solver fd --project-path D:/work/patch.cst --f-max 12 --sweep-type interpolated
+cst-cli solver acceleration --project-path D:/work/patch.cst \
+  --use-parallelization true --max-cpu-devices 4 --max-gpus 1
+cst-cli solver info --project-path D:/work/patch.cst
+
+cst-cli monitor create farfield --project-path D:/work/patch.cst --f-min 2 --f-max 6
+cst-cli monitor create field --project-path D:/work/patch.cst --quantity E --f-min 2 --f-max 6
+cst-cli monitor list --project-path D:/work/patch.cst
+cst-cli monitor probe set --project-path D:/work/patch.cst --field-type E --x 0 --y 0 --z 1
+
+cst-cli simulation start --project-path D:/work/patch.cst
+cst-cli simulation status --project-path D:/work/patch.cst
+cst-cli simulation wait --project-path D:/work/patch.cst --timeout-seconds 600
+cst-cli simulation pause --project-path D:/work/patch.cst
+cst-cli simulation resume --project-path D:/work/patch.cst
+cst-cli simulation stop --project-path D:/work/patch.cst
+```
+
+`simulation start` returns immediately; `simulation wait` polls until the solver finishes
+or the timeout expires. Solver configuration is also available per solver type:
+`solver eigenmode`, `solver eigenmode-advanced`, `solver ie`, `solver ie-advanced`,
+`solver multilayer`, `solver options`, `solver fd`, `solver td`.
+
+## Results
+
+Results tools read the project files on disk. Leave `--allow-interactive false` (default)
+and keep the project closed; set it to `true` only when the project is open in CST.
+
+```shell
+cst-cli result list runs --project-path D:/work/patch.cst
+cst-cli result list sparams --project-path D:/work/patch.cst
+cst-cli result list fields --project-path D:/work/patch.cst
+
+# Export by port selectors or by exact result_tree path
+cst-cli result export sparams --project-path D:/work/patch.cst \
+  --excitation-port 1 --response-port 1 --output D:/work/s11.json
+cst-cli result get 1d --project-path D:/work/patch.cst \
+  --result-path "1D Results\S-Parameters\S1,1" --output D:/work/s11_raw.json
+cst-cli result export touchstone --project-path D:/work/patch.cst \
+  --output D:/work/patch.s2p --impedance 50
+
+cst-cli result list fields --project-path D:/work/patch.cst
+cst-cli result export farfield --project-path D:/work/patch.cst \
+  --kind grid --monitor farfield --output D:/work/farfield.csv
+cst-cli result export voltage --project-path D:/work/patch.cst \
+  --result-path "1D Results\Port Signals\Port1\v1" --output D:/work/v1.txt
+cst-cli result clear --project-path D:/work/patch.cst
+```
+
+Other result commands: `list subprojects`, `list items`, `get 2d`, `show-parameters`,
+`export field` (`--quantity` selects the field quantity). Exact tree paths come from the
+`result list ...` commands.
+
+## Batch pipeline
+
+A JSON batch runs several tools sequentially in one process and stops at the first failure.
+Validate the file first with `--dry-run`:
+
+```json
+{
+  "steps": [
+    {"tool": "project units", "args": {"project_path": "D:/work/patch.cst", "length": "mm", "frequency": "GHz"}},
+    {"tool": "project frequency", "args": {"project_path": "D:/work/patch.cst", "f_min": 1, "f_max": 10}},
+    {"tool": "parameter set-batch", "args": {"project_path": "D:/work/patch.cst", "names": ["L", "W"], "values": [20, 12]}},
+    {"tool": "geometry create brick", "args": {
+      "project_path": "D:/work/patch.cst", "name": "patch",
+      "x_min": "-L/2", "x_max": "L/2", "y_min": "-W/2", "y_max": "W/2", "z_min": 0, "z_max": 0.035
+    }}
+  ]
+}
+```
+
+```shell
+cst-cli batch --file-path D:/work/steps.json --dry-run
+cst-cli batch --file-path D:/work/steps.json --json
+```
+
+See [cli.md](cli.md#batch-files) for the response shape and failure semantics.
+
+## Scripting with the `python` tool
+
+`cst-cli python` executes Python inside the CLI process with CST's Python packages on the
+import path (`cst.interface`, `cst.results`) and returns `result`, captured `stdout`/`stderr`,
+`cst_imports_enabled` and any non-callable variables as JSON:
+
+```shell
+cst-cli python --code '
+import cst.results
+prj = cst.results.ProjectFile(r"D:/work/patch.cst", allow_interactive=False)
+result = {"sheets": len(prj.get_all_result_ids())}
+'
+cst-cli python --project-path D:/work/patch.cst --code '
+result = {"filename": str(project.filename()) if hasattr(project, "filename") else None}
+'
+```
+
+When `--project-path` is given (or the project is already open) the attached project is
+available as `project`/`prj`, with `model3d` and `executor` exposed as well. Exceptions in
+user code are reported as `execution_failed`.
+
+## Offline help and raw VBA
+
+```shell
+cst-cli docs search "waveguide port"            # offline full-text search of CST help
+cst-cli docs read "VBA/..." --max-chars 8000   # use a topic path returned by docs search
+cst-cli docs vba Boundary                   # curated VBA reference + usage example
+cst-cli vba objects                         # list known VBA objects
+cst-cli vba execute --project-path D:/work/patch.cst --code 'MsgBox "hello"'
+cst-cli vba add-history --project-path D:/work/patch.cst --code '...'
+```
+
+`vba execute` and `vba add-history` run the VBA safety check by default
+(`--validate false` disables it). Add `-v` to any command to print the generated VBA block
+to stderr before it runs. Use `docs search`/`docs read` when the curated VBA reference does
+not cover an object; they read the local CST Online Help (`CST_HELP_ROOT` overrides the
+location).

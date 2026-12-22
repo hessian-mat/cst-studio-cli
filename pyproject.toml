@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cst-studio-cli"
+dynamic = ["version"]
+authors = [
+    { name = "hessian-mat", email = "142139320+hessian-mat@users.noreply.github.com" },
+]
+description = "Command-line interface for CST Studio Suite"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = "AGPL-3.0-or-later"
+keywords = ["cst", "rf", "simulation", "electromagnetic"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+dependencies = [
+    "cloup>=4.1,<5",
+    "psutil>=6.0,<8",
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.4,<3",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/hessian-mat/cst-studio-cli"
+"Repository" = "https://github.com/hessian-mat/cst-studio-cli"
+"Issues" = "https://github.com/hessian-mat/cst-studio-cli/issues"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<9",
+    "ruff>=0.17,<1",
+]
+
+
+[project.scripts]
+cst-cli = "cst_studio_cli.cli:main"
+
+[tool.hatch.version]
+path = "src/cst_studio_cli/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cst_studio_cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E402"]

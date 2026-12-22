@@ -1,0 +1,159 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+
+from cst_studio_cli.engine.tools.registry import ToolContext, get_tool
+from cst_studio_cli.engine.vba import validate_vba_input
+
+
+@dataclass
+class FakeResult:
+    label: str | None = None
+    entrypoint: str = "fake"
+
+
+class FakeExecutor:
+    def __init__(self, query_rows: list[str] | None = None) -> None:
+        self.history: list[tuple[str, str]] = []
+        self.queries: list[str] = []
+        self.query_rows = list(query_rows or [])
+
+    def add_history(self, code: str, *, label: str | None = None, **_kwargs):
+        self.history.append((label or "", code))
+        return FakeResult(label=label or "cst_cli_1")
+
+
+    def query(self, code: str, **_kwargs) -> list[str]:
+        self.queries.append(code)
+        return list(self.query_rows)
+
+
+class FakeModeler:
+    def __init__(self, items: list[str]) -> None:
+        self.items = items
+
+    def get_tree_items(self) -> list[str]:
+        return list(self.items)
+
+
+class FakeProject:
+    def __init__(self, items: list[str]) -> None:
+        self.modeler = FakeModeler(items)
+
+
+BASE = {"project_path": "demo.cst"}
+
+
+def run(name: str, payload: dict, rows: list[str], items: list[str] | None = None):
+    tool_def = get_tool(name)
+    args = tool_def.input_model.model_validate(payload)
+    executor = FakeExecutor(query_rows=rows)
+    project = FakeProject(items or [])
+    result = tool_def.handler(args, ToolContext(project=project, executor=executor))
+    for _, code in executor.history:
+        validate_vba_input(code)
+    for code in executor.queries:
+        validate_vba_input(code)
+    return result, executor
+
+
+def solid_rows(ref: str, *, solid: int = -1, hybrid: int = 0, volume: float = 10.0,
+               material: str = "Quartz", bbox: tuple[float, ...] = (-1, 1, -1, 1, 0, 2)) -> list[str]:
+    return [
+        f"{ref}||solid\t{solid}",
+        f"{ref}||hybrid\t{hybrid}",
+        f"{ref}||volume\t{volume}",
+        f"{ref}||material\t{material}",
+        f"{ref}||bbox\t" + ",".join(str(x) for x in bbox),
+    ]
+
+
+def test_geometry_validate_reports_solid_and_sheet() -> None:
+    rows = solid_rows("FSS:yig", material="YIG", volume=335.3) + solid_rows(
+        "FSS:sheet", solid=0, volume=0, material="Quartz"
+    )
+    result, ex = run(
+        "geometry validate",
+        BASE,
+        rows,
+        items=[
+            "Components\\FSS\\yig",
+            "Components\\FSS\\sheet",
+            "Components\\FSS\\yig\\faces",
+            "1D Results\\S-Parameters\\S1,1",
+        ],
+    )
+    assert result["count"] == 2
+    assert result["ok"] is False
+    kinds = {item["ref"]: item["kind"] for item in result["solids"]}
+    assert kinds == {"FSS:yig": "solid", "FSS:sheet": "sheet"}
+    codes = {(issue["code"], issue.get("solid")) for issue in result["issues"]}
+    assert ("sheet", "FSS:sheet") in codes
+    assert ("zero-volume", "FSS:sheet") in codes
+    # The inspection VBA is safe and asks CST for the solid checks.
+    query = ex.queries[0]
+    assert "Solid.UpdateAllBodyTypes" in query
+    assert "Solid.IsSolidShape" in query
+    assert "Solid.GetMaterialNameForShape" in query
+    assert "Solid.GetLooseBoundingBoxOfShape" in query
+
+
+def test_geometry_validate_unit_cell_bounds_and_intersections() -> None:
+    rows = solid_rows(
+        "FSS:a", bbox=(-1, 1, -1, 1, 0, 1)
+    ) + solid_rows(
+        "FSS:b", bbox=(10, 12, 0, 1, 0, 1)
+    ) + ["FSS:b||intersects\tFSS:a"]
+    result, ex = run(
+        "geometry validate",
+        {**BASE, "ds1": 4.0, "ds2": 4.0, "angle_deg": 90.0, "check_intersections": True},
+        rows,
+        items=["Components\\FSS\\a", "Components\\FSS\\b"],
+    )
+    assert result["ok"] is False
+    assert "CheckIntersectionFor" in ex.queries[0]
+    codes = {issue["code"] for issue in result["issues"]}
+    assert "outside-unit-cell" in codes
+    assert "intersection" in codes
+    assert result["unit_cell"] == {"ds1": 4.0, "ds2": 4.0, "angle_deg": 90.0}
+
+    # Inside the cell and no intersections -> ok
+    rows_ok = solid_rows("FSS:a", bbox=(-1, 1, -1, 1, 0, 1))
+    result, _ = run(
+        "geometry validate",
+        {**BASE, "ds1": 4.0, "ds2": 4.0, "angle_deg": 90.0},
+        rows_ok,
+        items=["Components\\FSS\\a"],
+    )
+    assert result["ok"] is True
+
+
+def test_geometry_validate_rejects_incomplete_unit_cell() -> None:
+    with pytest.raises(ValueError):
+        run("geometry validate", {**BASE, "ds1": 4.0}, [], items=[])
+
+
+def test_geometry_create_extrude_auto_validation() -> None:
+    square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    good = solid_rows("component1:plate", volume=2.0, material="PEC", bbox=(0, 1, 0, 1, 0, 2))
+    result, ex = run(
+        "geometry create extrude",
+        {**BASE, "name": "plate", "points": square, "height": 2},
+        good,
+    )
+    assert result["steps"][0]["history_name"] == "Define Extrude:plate"
+    assert len(ex.queries) == 1
+
+    bad = solid_rows("component1:plate", solid=0, volume=0, material="Quartz")
+    with pytest.raises(RuntimeError, match="geometry validation failed"):
+        run(
+            "geometry create extrude",
+            {**BASE, "name": "plate", "points": square, "height": 2},
+            bad,
+        )
+
+    # No query rows (lightweight test double) -> skip validation cleanly.
+    result, _ = run("geometry create extrude", {**BASE, "name": "plate", "points": square, "height": 2}, [])
+    assert result["steps"][0]["history_name"] == "Define Extrude:plate"

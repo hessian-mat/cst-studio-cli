@@ -1,0 +1,690 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from pydantic import ValidationError
+
+from cst_studio_cli.engine.tools.registry import ToolContext, get_tool
+from cst_studio_cli.engine.vba import validate_vba_input
+
+
+class FakeModeler:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, float | None]] = []
+
+    def add_to_history(self, name: str, code: str, timeout: float | None = None) -> None:
+        self.calls.append((name, code, timeout))
+
+
+class FakeProject:
+    def __init__(self) -> None:
+        self.modeler = FakeModeler()
+
+
+def run_tool(
+    name: str, payload: dict[str, Any]
+) -> tuple[dict[str, Any], list[tuple[str, str, float | None]]]:
+    tool_def = get_tool(name)
+    args = tool_def.input_model.model_validate(payload)
+    project = FakeProject()
+    ctx = ToolContext(project=project)
+    result = tool_def.handler(args, ctx)
+    calls = project.modeler.calls
+    for _, code, _ in calls:
+        validate_vba_input(code)
+    return result, calls
+
+
+BASE = {"project_path": "demo.cst"}
+
+
+def test_create_brick_execute() -> None:
+    payload = {
+        **BASE,
+        "name": "patch",
+        "component": "antenna",
+        "material": "PEC",
+        "x_min": 0,
+        "x_max": "L/2",
+        "y_min": 0,
+        "y_max": 10,
+        "z_min": 0,
+        "z_max": "h",
+    }
+    expected = (
+        "With Brick\n"
+        "  .Reset\n"
+        '  .Name "patch"\n'
+        '  .Component "antenna"\n'
+        '  .Material "PEC"\n'
+        '  .Xrange "0", "L/2"\n'
+        '  .Yrange "0", "10"\n'
+        '  .Zrange "0", "h"\n'
+        "  .Create\n"
+        "End With"
+    )
+    result, calls = run_tool("geometry-create-brick", payload)
+    assert result["steps"] == [
+        {"history_name": "Define Brick:patch", "entrypoint": "modeler.add_to_history"}
+    ]
+    assert calls == [("Define Brick:patch", expected, 30.0)]
+
+
+def test_cylinder_cone_sphere_torus_ecylinder() -> None:
+    _, calls = run_tool(
+        "geometry-create-cylinder",
+        {
+            **BASE,
+            "name": "c1",
+            "axis": "z",
+            "outer_radius": "R",
+            "range_min": 0,
+            "range_max": "h",
+        },
+    )
+    assert calls[0][0] == "Define Cylinder:c1"
+    assert calls[0][1] == (
+        "With Cylinder\n"
+        "  .Reset\n"
+        '  .Name "c1"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Axis "z"\n'
+        '  .Outerradius "R"\n'
+        '  .Innerradius "0"\n'
+        '  .Xcenter "0"\n'
+        '  .Ycenter "0"\n'
+        '  .Zcenter "0"\n'
+        '  .Zrange "0", "h"\n'
+        '  .Segments "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-cone",
+        {
+            **BASE,
+            "name": "k1",
+            "axis": "x",
+            "bottom_radius": 2,
+            "top_radius": 0,
+            "range_min": 0,
+            "range_max": 10,
+        },
+    )
+    assert calls[0][0] == "Define Cone:k1"
+    code = calls[0][1]
+    assert '  .Axis "x"' in code
+    assert '  .Bottomradius "2"' in code
+    assert '  .Topradius "0"' in code
+    assert '  .Xrange "0", "10"' in code
+
+    _, calls = run_tool(
+        "geometry-create-sphere",
+        {**BASE, "name": "s1", "radius": "r"},
+    )
+    assert calls[0][0] == "Define Sphere:s1"
+    assert calls[0][1] == (
+        "With Sphere\n"
+        "  .Reset\n"
+        '  .Name "s1"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Axis "z"\n'
+        '  .CenterRadius "r"\n'
+        '  .TopRadius "0"\n'
+        '  .BottomRadius "0"\n'
+        '  .Center "0", "0", "0"\n'
+        '  .Segments "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-torus",
+        {**BASE, "name": "t1", "axis": "z", "outer_radius": 10, "inner_radius": 2},
+    )
+    assert calls[0][0] == "Define Torus:t1"
+    code = calls[0][1]
+    assert '  .OuterRadius "10"' in code
+    assert '  .InnerRadius "2"' in code
+    assert "  .Create\nEnd With" in code
+
+    _, calls = run_tool(
+        "geometry-create-ecylinder",
+        {
+            **BASE,
+            "name": "e1",
+            "axis": "z",
+            "x_radius": 3,
+            "y_radius": 2,
+            "range_min": 0,
+            "range_max": 10,
+        },
+    )
+    assert calls[0][0] == "Define ECylinder:e1"
+    code = calls[0][1]
+    assert code.startswith("With ECylinder\n  .Reset\n")
+    assert '  .XRadius "3"' in code
+    assert '  .YRadius "2"' in code
+    assert '  .Zrange "0", "10"' in code
+
+
+def test_create_wire_steps() -> None:
+    payload = {
+        **BASE,
+        "name": "w1",
+        "radius": 0.5,
+        "start_x": 0, "start_y": 0, "start_z": 0,
+        "end_x": 10, "end_y": 0, "end_z": 0,
+    }
+    result, calls = run_tool("geometry-create-wire", payload)
+    labels = [call[0] for call in calls]
+    assert labels == ["Define Wire:w1", "Rotate:w1:y", "Translate:w1"]
+    assert [step["history_name"] for step in result["steps"]] == labels
+    cylinder = calls[0][1]
+    assert cylinder.startswith("With Cylinder\n")
+    assert '  .Zrange "0", "10"' in cylinder
+    rotate = calls[1][1]
+    assert '  .Name "component1:w1"' in rotate
+    assert '  .Angle "0", "90", "0"' in rotate
+    translate = calls[2][1]
+    assert '  .Vector "0", "0", "0"' in translate
+    assert '  .Transform "Shape", "Translate"' in translate
+
+    # Vertical wire needs no rotations.
+    vertical = dict(payload, end_x=0, end_z=10)
+    _, calls = run_tool("geometry-create-wire", vertical)
+    assert [call[0] for call in calls] == ["Define Wire:w1", "Translate:w1"]
+
+    # Zero-length wire is rejected
+    with pytest.raises(ValueError):
+        run_tool("geometry-create-wire", {**payload, "end_x": 0, "end_y": 0, "end_z": 0})
+
+
+def test_component_rectangle_polygon_curve_face() -> None:
+    _, calls = run_tool("geometry-create-component", {**BASE, "name": "gnd"})
+    assert calls[0] == ("create component: gnd", 'Component.New "gnd"', 30.0)
+
+    _, calls = run_tool(
+        "geometry-create-rectangle",
+        {**BASE, "name": "r1", "x_min": 0, "x_max": "W", "y_min": 0, "y_max": "H"},
+    )
+    assert calls[0][0] == "Define Rectangle:r1"
+    assert calls[0][1] == (
+        "With Rectangle\n"
+        "  .Reset\n"
+        '  .Name "r1"\n'
+        '  .Curve "Curves"\n'
+        '  .Xrange "0", "W"\n'
+        '  .Yrange "0", "H"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-polygon",
+        {
+            **BASE,
+            "name": "p1",
+            "points": [[0, 0, 0], ["W", 0, 0]],
+        },
+    )
+    assert calls[0][0] == "Define Polygon3D: p1"
+    assert calls[0][1] == (
+        "With Polygon3D\n"
+        "  .Reset\n"
+        "  .Version 10\n"
+        '  .Name "p1"\n'
+        '  .Curve "Curves"\n'
+        '  .Point "0", "0", "0"\n'
+        '  .Point "W", "0", "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-curve",
+        {
+            **BASE,
+            "name": "c1",
+            "law_x": "cos(t)",
+            "law_y": "sin(t)",
+            "law_z": "0",
+            "param_start": 0,
+            "param_end": "2*pi",
+        },
+    )
+    assert calls[0][0] == "Define AnalyticalCurve: c1"
+    code = calls[0][1]
+    assert '  .LawX "cos(t)"' in code
+    assert '  .ParameterRange "0", "2*pi"' in code
+
+    _, calls = run_tool(
+        "geometry-create-face",
+        {**BASE, "name": "f1", "curves": ["c1", "c2"]},
+    )
+    assert calls[0][0] == "Define Face:f1"
+    assert calls[0][1] == (
+        "With CoverCurve\n"
+        "  .Reset\n"
+        '  .Name "f1"\n'
+        '  .Component "component1"\n'
+        '  .AddCurve "c1"\n'
+        '  .AddCurve "c2"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+
+def test_create_extrude_and_holes() -> None:
+    square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {**BASE, "name": "plate", "points": square, "height": "h"},
+    )
+    assert calls[0][0] == "Define Extrude:plate"
+    assert calls[0][1] == (
+        "With Extrude\n"
+        "  .Reset\n"
+        '  .Name "plate"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Mode "pointlist"\n'
+        '  .Height "h"\n'
+        '  .Origin "0", "0", "0"\n'
+        '  .Uvector "1", "0", "0"\n'
+        '  .Vvector "0", "1", "0"\n'
+        '  .Point "0", "0"\n'
+        '  .LineTo "1", "0"\n'
+        '  .LineTo "1", "1"\n'
+        '  .LineTo "0", "1"\n'
+        '  .LineTo "0", "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    # Clockwise input is reordered counter-clockwise.
+    cw = [[0, 0], [0, 1], [1, 1], [1, 0]]
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {**BASE, "name": "plate", "points": cw, "height": 2},
+    )
+    assert '  .Point "1", "0"\n' in calls[0][1]
+
+    # Holes add extrude + subtract steps.
+    hole = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {**BASE, "name": "plate", "points": square, "height": 2, "holes": [hole]},
+    )
+    assert [call[0] for call in calls] == [
+        "Define Extrude:plate",
+        "Define Extrude:plate_hole1",
+        "boolean subtract: plate - plate_hole1",
+    ]
+    assert calls[2][1] == 'Solid.Subtract "component1:plate", "component1:plate_hole1"'
+
+    # Inactive-axis offset rejected
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-create-extrude",
+            {
+                **BASE,
+                "name": "plate",
+                "points": square,
+                "height": 2,
+                "x_offset": 5,
+            },
+        )
+
+
+def test_create_polygon_extrude() -> None:
+    square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    result, calls = run_tool(
+        "geometry-create-polygon-extrude",
+        {**BASE, "name": "plate", "points": square, "height": 2},
+    )
+    assert [call[0] for call in calls] == [
+        "New Curve:plate_curves",
+        "Define Polygon3D:plate_profile",
+        "Define Extrude:plate",
+    ]
+    assert calls[0][1] == 'Curve.NewCurve "plate_curves"'
+    poly = calls[1][1]
+    assert "  .Version 10" not in poly
+    assert '  .Name "plate_profile"' in poly
+    assert '  .Curve "plate_curves"' in poly
+    assert poly.count(".Point ") == 5
+    extrude = calls[2][1]
+    assert extrude.startswith("With ExtrudeCurve\n  .Reset\n")
+    assert '  .Thickness "2"' in extrude
+    assert '  .Curve "plate_curves:plate_profile"' in extrude
+
+    # Direction 'down' reverses the profile winding.
+    _, calls = run_tool(
+        "geometry-create-polygon-extrude",
+        {
+            **BASE,
+            "name": "plate",
+            "points": square,
+            "height": 2,
+            "extrude_direction": "down",
+        },
+    )
+    assert '  .Point "0", "1", "0"' in calls[1][1]
+
+
+def test_create_loft_and_hollow() -> None:
+    base_payload = {
+        **BASE,
+        "name": "l1",
+        "x_min_start": 0, "x_max_start": 10, "y_min_start": 0, "y_max_start": 10, "z_start": 0,
+        "x_min_end": 0, "x_max_end": 5, "y_min_end": 0, "y_max_end": 5, "z_end": 10,
+    }
+    result, calls = run_tool("geometry-create-loft", base_payload)
+    assert [call[0] for call in calls] == [
+        "Define Profile:_p1_l1",
+        "Define Profile:_p2_l1",
+        "Pick:_p2_l1",
+        "Pick:_p1_l1",
+        "Loft:l1",
+        "Delete:_p2_l1",
+        "Delete:_p1_l1",
+    ]
+    assert result["steps"][4]["history_name"] == "Loft:l1"
+    assert calls[2][1] == 'Pick.PickFaceFromId "component1:_p2_l1", "1"'
+    assert calls[4][1] == (
+        "With Loft\n"
+        "  .Reset\n"
+        '  .Name "l1"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Tangency "0"\n'
+        '  .Minimizetwist "true"\n'
+        "  .CreateNew\n"
+        "End With"
+    )
+    assert calls[5][1] == 'Solid.Delete "component1:_p2_l1"'
+
+    hollow_payload = dict(base_payload, mode="hollow", wall_thickness=1)
+    _, calls = run_tool("geometry-create-loft", hollow_payload)
+    labels = [call[0] for call in calls]
+    assert labels == [
+        "Define Profile:_op1_l1",
+        "Define Profile:_op2_l1",
+        "Define Profile:_ip1_l1",
+        "Define Profile:_ip2_l1",
+        "Pick:_op2_l1",
+        "Pick:_op1_l1",
+        "Loft:l1",
+        "Pick:_ip2_l1",
+        "Pick:_ip1_l1",
+        "Loft:_il_l1",
+        "boolean subtract: l1 - _il_l1",
+        "Delete:_ip2_l1",
+        "Delete:_ip1_l1",
+        "Delete:_op2_l1",
+        "Delete:_op1_l1",
+    ]
+    assert '  .Xrange "1", "9"' in calls[2][1]
+    assert '  .Xrange "1", "4"' in calls[3][1]
+    assert calls[10][1] == 'Solid.Subtract "component1:l1", "component1:_il_l1"'
+
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-create-loft",
+            {**hollow_payload, "wall_thickness": 0},
+        )
+
+
+def test_create_horn() -> None:
+    _, calls = run_tool(
+        "geometry-create-horn",
+        {
+            **BASE,
+            "name": "horn1",
+            "bottom_radius": 5,
+            "top_radius": 8,
+            "range_min": 0,
+            "range_max": 20,
+            "wall_thickness": 2,
+        },
+    )
+    assert [call[0] for call in calls] == [
+        "Define Cone:horn1",
+        "Define Cone:_inner_horn1",
+        "boolean subtract: horn1 - _inner_horn1",
+    ]
+    outer = calls[0][1]
+    assert '  .Bottomradius "7"' in outer
+    assert '  .Topradius "10"' in outer
+    assert '  .Zrange "0", "20"' in outer
+    inner = calls[1][1]
+    assert '  .Name "_inner_horn1"' in inner
+    assert '  .Bottomradius "5"' in inner
+    assert '  .Topradius "8"' in inner
+    assert calls[2][1] == 'Solid.Subtract "component1:horn1", "component1:_inner_horn1"'
+
+
+def test_loft_from_faces() -> None:
+    _, calls = run_tool(
+        "geometry-loft",
+        {
+            **BASE,
+            "name": "joined",
+            "faces": ["component1:boxA:1", "component1:boxB:2"],
+        },
+    )
+    assert [call[0] for call in calls] == [
+        "Pick:component1:boxA:1",
+        "Pick:component1:boxB:2",
+        "Loft:joined",
+    ]
+    assert calls[0][1] == 'Pick.PickFaceFromId "component1:boxA", "1"'
+    assert calls[1][1] == 'Pick.PickFaceFromId "component1:boxB", "2"'
+    assert '  .Name "joined"' in calls[2][1]
+    assert '  .CreateNew' in calls[2][1]
+
+    with pytest.raises(ValidationError):
+        run_tool("geometry-loft", {**BASE, "name": "joined", "faces": ["boxA:1"]})
+    with pytest.raises(ValidationError):
+        run_tool("geometry-loft", {**BASE, "name": "joined", "faces": []})
+
+
+def test_boolean_tools() -> None:
+    cases = [
+        (
+            "geometry-union",
+            {"target": "component1:a", "tool": "component1:b"},
+            "boolean add: component1:a + component1:b",
+            'Solid.Add "component1:a", "component1:b"',
+        ),
+        (
+            "geometry-subtract",
+            {"target": "component1:a", "tool": "component1:b"},
+            "boolean subtract: component1:a - component1:b",
+            'Solid.Subtract "component1:a", "component1:b"',
+        ),
+        (
+            "geometry-intersect",
+            {"target": "component1:a", "tool": "component1:b"},
+            "boolean intersect: component1:a & component1:b",
+            'Solid.Intersect "component1:a", "component1:b"',
+        ),
+        (
+            "geometry-insert",
+            {"target": "component1:a", "tool": "component1:b"},
+            "boolean insert: component1:a <- component1:b",
+            'Solid.Insert "component1:a", "component1:b"',
+        ),
+    ]
+    for tool_name, payload, label, code in cases:
+        _, calls = run_tool(tool_name, {**BASE, **payload})
+        assert calls == [(label, code, 30.0)]
+
+
+def test_transform_tools() -> None:
+    _, calls = run_tool(
+        "geometry-transform-translate",
+        {
+            **BASE,
+            "solid": "component1:s1",
+            "dx": 1, "dy": "d", "dz": 3,
+            "copy": True,
+        },
+    )
+    assert calls[0][0] == "transform translate: component1:s1"
+    assert calls[0][1] == (
+        "With Transform\n"
+        "  .Reset\n"
+        '  .Name "component1:s1"\n'
+        '  .Vector "1", "d", "3"\n'
+        '  .MultipleObjects "True"\n'
+        '  .GroupObjects "False"\n'
+        '  .Repetitions "1"\n'
+        '  .Transform "Shape", "Translate"\n'
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-transform-rotate",
+        {
+            **BASE,
+            "solid": "component1:s1",
+            "angle_deg": 90,
+            "axis": "y",
+            "center_x": 1, "center_y": 2, "center_z": 3,
+        },
+    )
+    rotate = calls[0][1]
+    assert '  .Origin "Free"' in rotate
+    assert '  .Center "1", "2", "3"' in rotate
+    assert '  .Angle "0", "90", "0"' in rotate
+    assert '  .Transform "Shape", "Rotate"' in rotate
+
+    _, calls = run_tool(
+        "geometry-transform-mirror",
+        {**BASE, "solid": "component1:s1", "plane": "xz"},
+    )
+    mirror = calls[0][1]
+    assert '  .PlaneNormal "0", "1", "0"' in mirror
+    assert '  .Transform "Shape", "Mirror"' in mirror
+
+    _, calls = run_tool(
+        "geometry-transform-scale",
+        {
+            **BASE,
+            "solid": "component1:s1",
+            "scale_x": 2, "scale_y": 1, "scale_z": "s",
+        },
+    )
+    scale = calls[0][1]
+    assert '  .ScaleFactor "2", "1", "s"' in scale
+    assert '  .Transform "Shape", "Scale"' in scale
+
+    _, calls = run_tool(
+        "geometry-transform-mirror-curve",
+        {**BASE, "curve": "c1"},
+    )
+    curve = calls[0][1]
+    assert calls[0][0] == "transform curve: c1"
+    assert '  .PlaneNormal "0", "1", "0"' in curve
+    assert '  .MultipleSelection "False"' in curve
+    assert '  .Destination ""' in curve
+    assert '  .Transform "Curve", "Mirror"' in curve
+
+
+def test_edit_tools() -> None:
+    _, calls = run_tool(
+        "geometry-delete",
+        {**BASE, "solid": "component1:old"},
+    )
+    assert calls == [("delete entity: component1:old", 'Solid.Delete "component1:old"', 30.0)]
+
+    _, calls = run_tool(
+        "geometry-rename",
+        {**BASE, "solid": "component1:a", "new_name": "component1:b"},
+    )
+    assert calls == [
+        ("rename: component1:a -> component1:b", 'Solid.Rename "component1:a", "component1:b"', 30.0)
+    ]
+
+    _, calls = run_tool(
+        "geometry-set-color",
+        {**BASE, "solid": "component1:s1", "color_r": 1.0, "color_g": 0.0, "color_b": 0.0},
+    )
+    assert calls[0][0] == "set color: component1:s1"
+    assert calls[0][1] == (
+        'Solid.SetUseIndividualColor "component1:s1", 1\n'
+        'Solid.ChangeIndividualColor "component1:s1", "255", "0", "0"'
+    )
+
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-set-color",
+            {**BASE, "solid": "component1:s1", "color_r": 1.5},
+        )
+
+
+def test_transfer_tools() -> None:
+    _, calls = run_tool(
+        "geometry-import",
+        {
+            **BASE,
+            "file_format": "step",
+            "file_path": "C:/models/antenna.step",
+            "component": "antenna",
+        },
+    )
+    assert calls[0][0] == "Import STP: C:/models/antenna.step"
+    assert calls[0][1] == (
+        "With STEP\n"
+        "  .Reset\n"
+        '  .FileName "C:/models/antenna.step"\n'
+        '  .Name "antenna"\n'
+        '  .Component "antenna"\n'
+        '  .Healing "True"\n'
+        "  .Read\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-import",
+        {**BASE, "file_format": "stl", "file_path": "C:/models/part.stl"},
+    )
+    assert calls[0][0] == "Import STL: C:/models/part.stl"
+    assert '  .Component "Import"' in calls[0][1]
+    assert '  .ScaleToUnit "True"' in calls[0][1]
+
+    _, calls = run_tool(
+        "geometry-export",
+        {
+            **BASE,
+            "file_format": "stl",
+            "output": "C:/out/part.stl",
+            "component": "antenna",
+        },
+    )
+    assert calls[0][0] == "Export STL: C:/out/part.stl"
+    assert calls[0][1] == (
+        "With STL\n"
+        "  .Reset\n"
+        '  .FileName "C:/out/part.stl"\n'
+        '  .Component "antenna"\n'
+        "  .Write\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-export",
+        {**BASE, "file_format": "step", "output": "C:/out/model.step"},
+    )
+    assert calls[0][0] == "Export STP: C:/out/model.step"
+    assert "  .Component" not in calls[0][1]
+
+    with pytest.raises(ValidationError):
+        run_tool("geometry-export", {**BASE, "file_format": "dxf", "output": "x.dxf"})

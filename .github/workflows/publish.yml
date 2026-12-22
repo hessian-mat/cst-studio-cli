@@ -1,0 +1,97 @@
+name: publish.yml
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: set up python
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: install dependencies
+        run: uv sync --locked --extra dev --python ${{ matrix.python-version }}
+
+      - name: lint
+        run: uv run --python ${{ matrix.python-version }} ruff check .
+
+      - name: test
+        run: uv run --python ${{ matrix.python-version }} pytest
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: set up python
+        run: uv python install 3.12
+
+      - name: install dependencies
+        run: uv sync --locked --extra dev --python 3.12
+
+      - name: check release tag matches package version
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(uv run --no-sync python -c "import cst_studio_cli; print(cst_studio_cli.__version__)")"
+          if [ "$TAG_NAME" != "v$version" ] && [ "$TAG_NAME" != "$version" ]; then
+            echo "::error::Release tag '$TAG_NAME' does not match package version '$version' (expected 'v$version')"
+            exit 1
+          fi
+
+      - name: check generated docs are up to date
+        run: uv run --no-sync python scripts/gen_reference.py --check
+
+      - name: build distribution
+        run: uv build --no-sources
+
+      - name: validate distribution metadata
+        run: uvx twine check dist/*
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+  publish:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/cst-studio-cli/
+    permissions:
+      id-token: write
+    steps:
+      - name: install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - name: publish to pypi
+        run: uv publish --trusted-publishing always

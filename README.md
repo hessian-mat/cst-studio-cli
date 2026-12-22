@@ -1,0 +1,96 @@
+# cst-studio-cli
+
+A command-line interface for driving **CST Studio Suite** — project lifecycle, geometry,
+materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and result export.
+
+## Requirements
+
+- Windows with a CST Studio Suite installation (the Design Environment executable and its
+  `python_cst_libraries`). The project is tested on CST Studio Suite 2025.
+- Python 3.10–3.12, matching a `_cst_interface.cp3X` build shipped by your CST version.
+  `cst-cli doctor` reports which Python versions your CST installation supports.
+
+## Installation
+
+```shell
+pip install cst-studio-cli
+```
+
+For development, clone and sync the environment:
+
+```shell
+git clone https://github.com/hessian-mat/cst-studio-cli.git cst-studio-cli
+cd cst-studio-cli
+uv sync --extra dev
+```
+
+This creates `.venv` with the `cst-cli` entry point (`.venv\Scripts\cst-cli.exe`). Without
+`uv`, `pip install -e ".[dev]"` works too.
+
+Verify the installation and CST discovery:
+
+```shell
+cst-cli doctor
+cst-cli doctor --format json-pretty
+```
+
+`doctor` checks the CST install root, the Design Environment executable, Python ABI
+compatibility with CST's libraries, `cst.interface` / `cst.results` imports, the local
+help directory, and the materials library. If discovery fails, set `CST_INSTALL_ROOT` (see
+[doc/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/troubleshooting.md)).
+
+## Quick start
+
+```shell
+# Start a Design Environment if CST is not already running
+cst-cli env launch
+
+# Create a project and set units / frequency range
+cst-cli project create --project-path D:/work/patch.cst --project-type mws
+cst-cli project units --project-path D:/work/patch.cst --length mm --frequency GHz
+cst-cli project frequency --project-path D:/work/patch.cst --f-min 1 --f-max 10
+
+# Validate a call without touching CST
+cst-cli geometry create brick --project-path D:/work/patch.cst --name patch \
+  --x-min 0 --x-max 20 --y-min 0 --y-max 20 --z-min 0 --z-max 0.035 --dry-run
+
+# Inspect the tool catalog
+cst-cli tool list
+cst-cli tool describe --tool geometry-create-brick
+cst-cli geometry create brick --help
+```
+
+Every invocation returns a single document — human-readable text by default
+(`-f/--format text|json|json-pretty`, `--json`, or the `CST_FORMAT` environment variable):
+
+```json
+{"status": "success", "data": { ... }}
+```
+
+```json
+{"status": "error", "error": {"type": "invalid_argument", "message": "..."}}
+```
+
+Exit code is `0` for success and `1` for an error. Arguments can be passed as direct flags,
+`--args-json <object>`, `--args-file <path>`, or `--args-stdin`; add `--dry-run` to validate
+a call without invoking the tool.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [doc/getting-started.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/getting-started.md) | Requirements, installation, `doctor`, connecting to CST |
+| [doc/cli.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/cli.md) | Output formats, argument sources, types, dry-run, batch, errors, environment variables |
+| [doc/workflows.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/workflows.md) | End-to-end recipes per area: modeling, simulation, results, scripting |
+| [doc/reference.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/reference.md) | Generated reference for all 149 commands and their parameters |
+| [doc/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/troubleshooting.md) | Diagnosing discovery, ABI, locking, dialog and argument problems |
+
+## Licensing
+
+AGPL-3.0-or-later — see [LICENSE](LICENSE).
+
+## Acknowledgements
+
+This project was inspired by and references the following open-source projects:
+
+- [RFingAdam/mcp-cst-studio](https://github.com/RFingAdam/mcp-cst-studio)
