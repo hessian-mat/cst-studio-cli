@@ -198,8 +198,8 @@ cst-cli skills uninstall --target claude
 cst-cli skills path                # packaged skill dir and install locations
 ```
 
-Supported targets: `claude`, `codex`, `cursor`, `pi`, `dsh`, `zcode`, `kimi`,
-`amp`, `opencode`, `openclaw`, `hermes`, `prime`, `antigravity`,
+Supported targets: `claude`, `codex`, `cursor`, `pi`, `omp`, `dsh`, `zcode`,
+`kimi`, `amp`, `opencode`, `openclaw`, `hermes`, `prime`, `antigravity`,
 `antigravity-cli`, `gemini`, `qwen`, `copilot`, `droid`, `muse` (each reads a
 `SKILL.md` directory), `windsurf` (rules file), and `agents` / `gemini-md`
 (pointer block in `AGENTS.md` / `GEMINI.md`). Harnesses that read

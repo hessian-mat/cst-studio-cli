@@ -84,7 +84,7 @@ def test_packaged_skill_is_valid_and_reference_is_current() -> None:
 def test_target_table_is_consistent() -> None:
     names = [target.name for target in si.TARGETS]
     assert len(names) == len(set(names))
-    assert {"claude", "codex", "cursor", "hermes", "opencode", "windsurf", "agents"} <= set(names)
+    assert {"claude", "codex", "cursor", "hermes", "opencode", "windsurf", "agents", "omp"} <= set(names)
     for target in si.TARGETS:
         assert target.user or target.project, target.name
         if target.kind == "skill-dir":

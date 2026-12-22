@@ -274,12 +274,18 @@ def _meta_tool_group() -> CliGroup:
     return group
 
 
+SKILL_TARGET_HELP = (
+    "Harness to act on; repeatable or comma-separated. 'all' selects every target. "
+    "Supported targets: " + ", ".join(t.name for t in skills_mod.TARGETS) + "."
+)
+
+
 def _skill_targets_option(group: OptionGroup) -> cloup.Option:
     return cloup.Option(
         ["--target", "skill_targets"],
         multiple=True,
         metavar="NAME",
-        help="Harness to act on; repeatable or comma-separated. 'all' selects every target.",
+        help=SKILL_TARGET_HELP,
         group=group,
     )
 

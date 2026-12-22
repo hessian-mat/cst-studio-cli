@@ -81,6 +81,12 @@ def _targets() -> tuple[Target, ...]:
             markers=("~/.pi",), project_markers=(".pi",),
         ),
         Target(
+            "omp", "Oh My Pi",
+            user=("~/.agents/skills", "~/.omp/agent/skills"),
+            project=(".agents/skills", ".omp/skills"),
+            markers=("~/.omp",), project_markers=(".omp",),
+        ),
+        Target(
             "dsh", "DeepSeek Harness",
             user=("~/.agents/skills", "~/.dsh/skills"),
             project=(".agents/skills",),

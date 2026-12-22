@@ -24,6 +24,7 @@ from cst_studio_cli.cli.build import (  # noqa: E402
     HELP_ENVIRONMENT,
     NAMESPACE_HELP,
     POSITIONAL_FIELDS,
+    SKILL_TARGET_HELP,
 )
 from cst_studio_cli.cli.params import flag_name  # noqa: E402
 from cst_studio_cli.engine.tools import all_tools  # noqa: E402
@@ -69,7 +70,7 @@ META_COMMANDS: tuple[
         ("skills", "install"),
         "Install the cst-cli skill into detected agent harnesses (or the named targets).",
         (
-            ("--target", "str (repeatable)", "-", "Harness to act on; repeatable or comma-separated. 'all' selects every target."),
+            ("--target", "str (repeatable)", "-", SKILL_TARGET_HELP),
             ("--scope", "choice: auto, user, project", '"user"', "Scope to act on: user (machine-wide), project (below --root), or auto (both)."),
             ("--root", "str", "-", "Project directory for project scope (default: the current directory)."),
             ("--force", "bool", "false", "Overwrite modified or unmanaged copies."),
@@ -79,7 +80,7 @@ META_COMMANDS: tuple[
         ("skills", "update"),
         "Refresh installed copies of the cst-cli skill from this package.",
         (
-            ("--target", "str (repeatable)", "-", "Harness to act on; repeatable or comma-separated. 'all' selects every target."),
+            ("--target", "str (repeatable)", "-", SKILL_TARGET_HELP),
             ("--scope", "choice: auto, user, project", '"user"', "Scope to act on: user (machine-wide), project (below --root), or auto (both)."),
             ("--root", "str", "-", "Project directory for project scope (default: the current directory)."),
         ),
@@ -88,7 +89,7 @@ META_COMMANDS: tuple[
         ("skills", "status"),
         "Show every supported harness, whether it is detected, and its install state.",
         (
-            ("--target", "str (repeatable)", "-", "Harness to act on; repeatable or comma-separated. 'all' selects every target."),
+            ("--target", "str (repeatable)", "-", SKILL_TARGET_HELP),
             ("--scope", "choice: auto, user, project", '"auto"', "Scope to act on: user (machine-wide), project (below --root), or auto (both)."),
             ("--root", "str", "-", "Project directory for project scope (default: the current directory)."),
             ("--check", "bool", "false", "Fail unless every detected target is current."),
@@ -98,7 +99,7 @@ META_COMMANDS: tuple[
         ("skills", "uninstall"),
         "Remove only the skill copies and blocks managed by cst-cli skills.",
         (
-            ("--target", "str (repeatable)", "-", "Harness to act on; repeatable or comma-separated. 'all' selects every target."),
+            ("--target", "str (repeatable)", "-", SKILL_TARGET_HELP),
             ("--scope", "choice: auto, user, project", '"user"', "Scope to act on: user (machine-wide), project (below --root), or auto (both)."),
             ("--root", "str", "-", "Project directory for project scope (default: the current directory)."),
             ("--force", "bool", "false", "Also remove modified or unmanaged copies."),
@@ -108,7 +109,7 @@ META_COMMANDS: tuple[
         ("skills", "path"),
         "Print the packaged skill directory and the install locations per harness.",
         (
-            ("--target", "str (repeatable)", "-", "Harness to act on; repeatable or comma-separated. 'all' selects every target."),
+            ("--target", "str (repeatable)", "-", SKILL_TARGET_HELP),
             ("--scope", "choice: auto, user, project", '"auto"', "Scope to act on: user (machine-wide), project (below --root), or auto (both)."),
             ("--root", "str", "-", "Project directory for project scope (default: the current directory)."),
         ),

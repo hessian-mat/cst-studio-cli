@@ -1828,7 +1828,7 @@ Install the cst-cli skill into detected agent harnesses (or the named targets).
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. |
+| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. Supported targets: claude, codex, cursor, pi, omp, dsh, zcode, kimi, amp, opencode, openclaw, hermes, prime, antigravity, antigravity-cli, gemini, qwen, copilot, droid, muse, windsurf, agents, gemini-md. |
 | `--scope` | choice: auto, user, project | "user" | Scope to act on: user (machine-wide), project (below --root), or auto (both). |
 | `--root` | str | - | Project directory for project scope (default: the current directory). |
 | `--force` | bool | false | Overwrite modified or unmanaged copies. |
@@ -1839,7 +1839,7 @@ Print the packaged skill directory and the install locations per harness.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. |
+| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. Supported targets: claude, codex, cursor, pi, omp, dsh, zcode, kimi, amp, opencode, openclaw, hermes, prime, antigravity, antigravity-cli, gemini, qwen, copilot, droid, muse, windsurf, agents, gemini-md. |
 | `--scope` | choice: auto, user, project | "auto" | Scope to act on: user (machine-wide), project (below --root), or auto (both). |
 | `--root` | str | - | Project directory for project scope (default: the current directory). |
 
@@ -1849,7 +1849,7 @@ Show every supported harness, whether it is detected, and its install state.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. |
+| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. Supported targets: claude, codex, cursor, pi, omp, dsh, zcode, kimi, amp, opencode, openclaw, hermes, prime, antigravity, antigravity-cli, gemini, qwen, copilot, droid, muse, windsurf, agents, gemini-md. |
 | `--scope` | choice: auto, user, project | "auto" | Scope to act on: user (machine-wide), project (below --root), or auto (both). |
 | `--root` | str | - | Project directory for project scope (default: the current directory). |
 | `--check` | bool | false | Fail unless every detected target is current. |
@@ -1860,7 +1860,7 @@ Remove only the skill copies and blocks managed by cst-cli skills.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. |
+| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. Supported targets: claude, codex, cursor, pi, omp, dsh, zcode, kimi, amp, opencode, openclaw, hermes, prime, antigravity, antigravity-cli, gemini, qwen, copilot, droid, muse, windsurf, agents, gemini-md. |
 | `--scope` | choice: auto, user, project | "user" | Scope to act on: user (machine-wide), project (below --root), or auto (both). |
 | `--root` | str | - | Project directory for project scope (default: the current directory). |
 | `--force` | bool | false | Also remove modified or unmanaged copies. |
@@ -1871,7 +1871,7 @@ Refresh installed copies of the cst-cli skill from this package.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. |
+| `--target` | str (repeatable) | - | Harness to act on; repeatable or comma-separated. 'all' selects every target. Supported targets: claude, codex, cursor, pi, omp, dsh, zcode, kimi, amp, opencode, openclaw, hermes, prime, antigravity, antigravity-cli, gemini, qwen, copilot, droid, muse, windsurf, agents, gemini-md. |
 | `--scope` | choice: auto, user, project | "user" | Scope to act on: user (machine-wide), project (below --root), or auto (both). |
 | `--root` | str | - | Project directory for project scope (default: the current directory). |
 
