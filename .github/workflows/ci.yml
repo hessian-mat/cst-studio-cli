@@ -36,4 +36,49 @@ jobs:
         run: uv run --python ${{ matrix.python-version }} ruff check .
 
       - name: test
-        run: uv run --python ${{ matrix.python-version }} pytest
+        run: uv run --python ${{ matrix.python-version }} coverage run --parallel-mode -m pytest
+
+      - name: store coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.python-version }}
+          path: .coverage.*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: Coverage
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: install dependencies
+        run: uv sync --locked --extra dev --python 3.12
+
+      - name: download coverage data
+        uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: combine and report coverage
+        run: |
+          uv run --no-sync coverage combine
+          uv run --no-sync coverage report -m
+          uv run --no-sync coverage xml
+
+      - name: upload coverage to codecov
+        uses: codecov/codecov-action@v5
+        with:
+          use_oidc: true
+          files: ./coverage.xml

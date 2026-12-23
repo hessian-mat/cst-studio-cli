@@ -39,6 +39,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "coverage[toml]>=6.5",
     "pytest>=8.0,<9",
     "ruff>=0.17,<1",
 ]
@@ -57,6 +58,18 @@ packages = ["src/cst_studio_cli"]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 addopts = "-q"
+
+[tool.coverage.run]
+source = ["cst_studio_cli"]
+parallel = true
+relative_files = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]
 
 [tool.ruff]
 line-length = 100

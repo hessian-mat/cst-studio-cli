@@ -4,6 +4,7 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/cst-studio-cli.svg)](https://pypi.org/project/cst-studio-cli/)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/hessian-mat/cst-studio-cli/blob/main/LICENSE)
 [![CI](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/hessian-mat/cst-studio-cli/graph/badge.svg?token=ZW3QWO2SKD)](https://codecov.io/gh/hessian-mat/cst-studio-cli)
 
 A command-line interface for driving **CST Studio Suite** — project lifecycle, geometry,
 materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and result export.
