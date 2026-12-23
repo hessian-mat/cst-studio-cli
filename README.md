@@ -5,6 +5,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/hessian-mat/cst-studio-cli/blob/main/LICENSE)
 [![CI](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hessian-mat/cst-studio-cli/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/hessian-mat/cst-studio-cli/graph/badge.svg?token=ZW3QWO2SKD)](https://codecov.io/gh/hessian-mat/cst-studio-cli)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/f5abe7e788994ab184d53e74a7acc2d0)](https://app.codacy.com/gh/hessian-mat/cst-studio-cli/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 A command-line interface for driving **CST Studio Suite** — project lifecycle, geometry,
 materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and result export.
@@ -70,7 +71,7 @@ Every invocation returns a single document — human-readable text by default
 (`-f/--format text|json|json-pretty`, `--json`, or the `CST_FORMAT` environment variable):
 
 ```json
-{"status": "success", "data": { ... }}
+{"status": "success", "data": {...}}
 ```
 
 ```json
