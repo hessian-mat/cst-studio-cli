@@ -1,14 +1,33 @@
+# Byte-compiled files
 __pycache__/
 *.py[cod]
+
+# packaging
 *.egg-info/
-.idea/
-.pytest_cache/
-.ruff_cache/
-.venv/
 dist/
 build/
-.env
-.coverage
+
+# unit test & coverage
 htmlcov/
-.DS_Store
-Thumbs.db
+.hatch/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+.ruff_cache/
+coverage.xml
+
+# dotenv
+.env
+
+# virtualenv
+.venv/
+.dev-container-venv
+venv/
+ENV/
+
+# IDE settings
+vscode/*
+!.vscode/extensions.json
+.idea/
+.mcp.json
