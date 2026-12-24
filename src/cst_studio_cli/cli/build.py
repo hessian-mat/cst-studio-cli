@@ -155,7 +155,7 @@ def _global_options(*, include_version: bool = False) -> list[cloup.Option]:
                 is_eager=True,
                 expose_value=False,
                 callback=show_version,
-                help="Show the version and exit",
+                help="Show the version and exit.",
             )
         )
     return options
