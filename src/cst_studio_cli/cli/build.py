@@ -6,6 +6,7 @@ from typing import Any
 
 import click
 import cloup
+from click.shell_completion import CompletionItem, get_completion_class
 from cloup import OptionGroup
 
 from .. import __version__
@@ -18,6 +19,9 @@ from .errors import ErrorType
 from .output import failure, success
 
 PROG = "cst-cli"
+
+COMPLETION_SHELLS: tuple[str, ...] = ("bash", "zsh", "fish", "powershell")
+COMPLETE_VAR = f"_{PROG.upper().replace('-', '_')}_COMPLETE"
 
 HELP_ENVIRONMENT: tuple[tuple[str, str], ...] = (
     ("CST_FORMAT", "Default output format: text, json or json-pretty."),
@@ -231,6 +235,16 @@ def _make_tool_list_command() -> CliCommand:
     )
 
 
+def _complete_tool_name(
+    ctx: click.Context, param: click.Parameter, incomplete: str
+) -> list[CompletionItem]:
+    return [
+        CompletionItem(tool.name, help=tool.description)
+        for tool in all_tools()
+        if tool.name.startswith(incomplete)
+    ]
+
+
 def _make_tool_describe_command() -> CliCommand:
     group = OptionGroup("Parameters")
 
@@ -258,6 +272,7 @@ def _make_tool_describe_command() -> CliCommand:
         metavar="NAME",
         help="Tool slug or command path.",
         group=group,
+        shell_complete=_complete_tool_name,
     )
     return CliCommand(
         "describe",
@@ -272,6 +287,26 @@ def _meta_tool_group() -> CliGroup:
     group.add_command(_make_tool_list_command())
     group.add_command(_make_tool_describe_command())
     return group
+
+
+def _make_completion_command() -> CliCommand:
+    def callback(shell: str, **kwargs: Any) -> None:
+        ctx = click.get_current_context()
+        root = ctx.find_root().command
+        completer = get_completion_class(shell)
+        if completer is None:
+            raise click.BadParameter(f"unsupported shell: {shell}", param_hint="SHELL")
+        click.echo(completer(root, {}, PROG, COMPLETE_VAR).source())
+
+    argument = click.Argument(
+        ["shell"], metavar="SHELL", type=click.Choice(COMPLETION_SHELLS)
+    )
+    return CliCommand(
+        "completion",
+        callback=callback,
+        help="Print the shell completion script for bash, zsh, fish or PowerShell.",
+        params=[argument, *_global_options()],
+    )
 
 
 SKILL_TARGET_HELP = (
@@ -630,6 +665,7 @@ def build_cli() -> CliGroup:
     tree = _tool_tree(all_tools())
     _populate(root, tree, depth=0)
     root.add_command(_meta_tool_group())
+    root.add_command(_make_completion_command())
     root.add_command(_skills_group())
     return root
 

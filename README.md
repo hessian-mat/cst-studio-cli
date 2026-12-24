@@ -66,6 +66,9 @@ cst-cli geometry create brick --project-path D:/work/patch.cst --name patch \
 cst-cli tool list
 cst-cli tool describe --tool geometry-create-brick
 cst-cli geometry create brick --help
+
+# Optional: shell completion (bash, zsh, fish, powershell)
+eval "$(cst-cli completion bash)"
 ```
 
 Every invocation returns a single document — human-readable text by default

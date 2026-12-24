@@ -180,6 +180,19 @@ accepts standard boolean spellings (`0`, `false`, `no`).
 `--tool` accepts the slug (`geometry-create-brick`) or the command path
 (`geometry create brick`).
 
+## Shell completion
+
+`cst-cli completion <shell>` prints a completion script for `bash`, `zsh`, `fish`
+or `powershell` (raw script output, no result envelope). Commands, options and
+choice values complete automatically; `tool describe --tool` completes tool names.
+
+```shell
+eval "$(cst-cli completion bash)"
+cst-cli completion zsh > ~/.zfunc/_cst-cli     # then run: compinit
+cst-cli completion fish | source
+cst-cli completion powershell | Out-String | Invoke-Expression
+```
+
 ## Agent skill
 
 `cst-cli` ships an agent skill (`skills/cst-cli/SKILL.md` plus a `reference/`
