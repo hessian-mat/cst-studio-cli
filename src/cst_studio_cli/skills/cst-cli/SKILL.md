@@ -36,8 +36,8 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 141 tools across 18 groups. The CLI describes itself; do not
-invent flags:
+`cst-cli` exposes 149 commands across 20 groups. The CLI describes itself; do
+not invent flags:
 
 ```bash
 cst-cli --help                                    # groups
@@ -75,7 +75,8 @@ cst-cli result list sparams --project-path D:/work/patch.cst
 Group overview: `project` (lifecycle, units, frequency, settings), `geometry`
 (primitives, booleans, transforms, import/export, curves), `material`,
 `parameter`, `port`, `boundary`, `mesh`, `solver`, `monitor`, `simulation`,
-`result`, `session`, `env`, `docs`, `vba`, `python`, `batch`, `doctor`.
+`result`, `session`, `env`, `docs`, `vba`, `python`, `batch`, `doctor`, `tool`,
+`skills`.
 
 Dimensions accept numbers or CST parameter expressions such as `"2*L"`; set
 parameters first when you use them.
