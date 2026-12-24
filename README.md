@@ -7,8 +7,10 @@
 [![codecov](https://codecov.io/gh/hessian-mat/cst-studio-cli/graph/badge.svg?token=ZW3QWO2SKD)](https://codecov.io/gh/hessian-mat/cst-studio-cli)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/f5abe7e788994ab184d53e74a7acc2d0)](https://app.codacy.com/gh/hessian-mat/cst-studio-cli/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
-A command-line interface for driving **CST Studio Suite** — project lifecycle, geometry,
+A command-line interface for driving [CST Studio Suite](https://www.3ds.com/products/simulia/cst-studio-suite) — project lifecycle, geometry,
 materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and result export.
+
+> **Not affiliated with CST Studio Suite:** this is an independent, community-built project. It is not affiliated with, endorsed by, or sponsored by Dassault Systèmes or the CST Studio Suite team. "CST Studio Suite" is a registered trademark of its owner.
 
 ## Requirements
 
@@ -23,7 +25,7 @@ materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and resu
 uv tool install cst-studio-cli    # or pip install cst-studio-cli
 ```
 
-For development, clone and sync the environment:
+For development:
 
 ```shell
 git clone https://github.com/hessian-mat/cst-studio-cli.git cst-studio-cli
@@ -31,8 +33,7 @@ cd cst-studio-cli
 uv sync --extra dev
 ```
 
-This creates `.venv` with the `cst-cli` entry point (`.venv\Scripts\cst-cli.exe`). Without
-`uv`, `pip install -e ".[dev]"` works too.
+Without `uv`, `pip install -e ".[dev]"` works too.
 
 Verify the installation and CST discovery:
 
@@ -101,3 +102,4 @@ AGPL-3.0-or-later — see [LICENSE](LICENSE).
 This project was inspired by and references the following open-source projects:
 
 - [RFingAdam/mcp-cst-studio](https://github.com/RFingAdam/mcp-cst-studio)
+- [bbl21/cst-runtime-cli](https://github.com/bbl21/cst-runtime-cli)

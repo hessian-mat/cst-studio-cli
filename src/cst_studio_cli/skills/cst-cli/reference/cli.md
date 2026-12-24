@@ -75,9 +75,8 @@ A tool's parameters can be given four ways. Later sources override earlier ones:
 
 Rules:
 
-- **Flag naming** — parameter `x_min` becomes `--x-min`. A parameter whose flag would
-  collide with a CLI option gets a `tool-` prefix: `--tool-format`, `--tool-json`,
-  `--tool-dry-run`, `--tool-help`.
+- **Flag naming** — parameter `x_min` becomes `--x-min`. Parameter flags never collide
+  with CLI options (`--format`, `--json`, `--verbose`, `--args-*`, `--dry-run`, `--help`).
 - **Unknown keys** — keys not declared by the tool are dropped before validation, both
   from JSON sources and from direct flags. A typo in a JSON args file is silently ignored;
   check `--dry-run` output (`data.args`) to see what was accepted.

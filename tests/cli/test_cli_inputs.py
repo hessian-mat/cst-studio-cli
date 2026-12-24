@@ -218,11 +218,32 @@ def test_validation_error_details() -> None:
     assert {"project_path", "name", "x_min"} <= fields
 
 
-def test_export_file_format_flag_avoids_reserved_format() -> None:
+def test_tool_flags_never_collide_with_cli_options() -> None:
+    from cst_studio_cli.cli.build import _context_settings, _tool_common_options
+    from cst_studio_cli.cli.params import flag_name
+    from cst_studio_cli.engine.tools import all_tools
+
+    reserved = set(_context_settings()["help_option_names"])
+    for option in _tool_common_options():
+        reserved.update(option.opts)
+        reserved.update(option.secondary_opts)
+
+    collisions = [
+        f"{' '.join(tool.path)}: {field} -> --{flag_name(field)}"
+        for tool in all_tools()
+        for field in tool.input_model.model_fields
+        if f"--{flag_name(field)}" in reserved
+    ]
+    assert not collisions, (
+        "tool parameters collide with CLI options; rename the field or the CLI option: "
+        + ", ".join(collisions)
+    )
+
+
+def test_export_file_format_flag_is_plain() -> None:
     code, out, _ = run_cli(["geometry", "export", "--help"])
     assert code == 0
     assert "--file-format" in out
-    assert "--tool-format" not in out
 
     code, payload, _ = run_json(
         [

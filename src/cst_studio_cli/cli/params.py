@@ -12,16 +12,8 @@ from cloup import OptionGroup
 
 from ..engine.tools.registry import ToolDef
 
-RESERVED_FLAGS = frozenset(
-    {"format", "json", "args-json", "args-file", "args-stdin", "dry-run", "help"}
-)
-
-
 def flag_name(field_name: str) -> str:
-    dashed = field_name.replace("_", "-")
-    if dashed in RESERVED_FLAGS:
-        return f"tool-{dashed}"
-    return dashed
+    return field_name.replace("_", "-")
 
 
 def _strip_annotated(annotation: Any) -> Any:

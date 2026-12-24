@@ -57,9 +57,6 @@ lists Design Environments with their open projects.
 - **Validation errors** come back as `invalid_argument` with per-field entries in
   `error.details.errors` (`field`, `message`, `type`); in text mode only the first problem
   is shown in the message.
-- **`tool-` prefixed flags** — a parameter whose name collides with a CLI option is
-  exposed as `--tool-format`, `--tool-json`, `--tool-dry-run`, `--tool-help`. Run
-  `<command> --help` to see the exact flag.
 - **Errors in text mode go to stderr**; stdout stays empty. In JSON modes both success and
   error envelopes go to stdout. Exit code is `1` for any error.
 - **`CST_FORMAT` invalid** — only `text`, `json`, `json-pretty` are accepted; an invalid
