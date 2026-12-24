@@ -171,6 +171,7 @@ accepts standard boolean spellings (`0`, `false`, `no`).
 
 | Command | Purpose |
 | --- | --- |
+| `cst-cli --version` | Print the CLI version (`-V`) |
 | `cst-cli --help` | List namespaces and environment variables |
 | `cst-cli <namespace> --help` | List commands in a namespace |
 | `cst-cli <command> --help` | Parameters, choices, defaults and required flags |

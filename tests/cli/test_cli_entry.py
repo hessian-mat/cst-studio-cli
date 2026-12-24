@@ -3,6 +3,16 @@ from __future__ import annotations
 from cli_util import run_cli
 
 
+def test_version_flag_prints_version() -> None:
+    from cst_studio_cli import __version__
+
+    for flag in ("-V", "--version"):
+        code, out, err = run_cli([flag])
+        assert code == 0
+        assert err == ""
+        assert out.strip() == f"cst-cli {__version__}"
+
+
 def test_help_shows_namespaces_and_global_options() -> None:
     code, out, err = run_cli(["--help"])
     assert code == 0

@@ -113,9 +113,9 @@ class RootGroup(CliGroup):
         self.format_epilog(ctx, formatter)
 
 
-def _global_options() -> list[cloup.Option]:
+def _global_options(*, include_version: bool = False) -> list[cloup.Option]:
     group = OptionGroup("Global options")
-    return [
+    options: list[cloup.Option] = [
         cloup.Option(
             ["-f", "--format", "cli_format"],
             type=click.Choice(["text", "json", "json-pretty"]),
@@ -141,6 +141,24 @@ def _global_options() -> list[cloup.Option]:
             group=group,
         ),
     ]
+    if include_version:
+        def show_version(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+            if not value or ctx.resilient_parsing:
+                return
+            click.echo(f"{PROG} {__version__}")
+            ctx.exit()
+
+        options.append(
+            cloup.Option(
+                ["-V", "--version"],
+                is_flag=True,
+                is_eager=True,
+                expose_value=False,
+                callback=show_version,
+                help="Show the version and exit",
+            )
+        )
+    return options
 
 
 def _tool_common_options() -> list[cloup.Option]:
@@ -660,7 +678,7 @@ def build_cli() -> CliGroup:
     root = RootGroup(
         PROG,
         help="Drive CST Studio Suite from the shell.",
-        params=_global_options(),
+        params=_global_options(include_version=True),
     )
     tree = _tool_tree(all_tools())
     _populate(root, tree, depth=0)
