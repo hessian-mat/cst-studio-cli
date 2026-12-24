@@ -200,6 +200,17 @@ def list_open_projects(environment: Any) -> list[str]:
     return []
 
 
+_DESIGN_ENVIRONMENT_NAME_HINTS = (
+    "cst design environment",
+    "cst studio suite",
+)
+
+
+def _is_design_environment_process(process: dict[str, Any]) -> bool:
+    name = str(process.get("name") or "").lower()
+    return any(hint in name for hint in _DESIGN_ENVIRONMENT_NAME_HINTS)
+
+
 def list_design_environments() -> dict[str, Any]:
     processes = list_cst_processes()
     interface: Any = None
@@ -212,7 +223,11 @@ def list_design_environments() -> dict[str, Any]:
     for process in processes:
         entry = dict(process)
         entry["open_projects"] = []
-        if interface is not None and process.get("pid") is not None:
+        if (
+            interface is not None
+            and process.get("pid") is not None
+            and _is_design_environment_process(process)
+        ):
             try:
                 environment = interface.DesignEnvironment.connect(
                     int(process["pid"])

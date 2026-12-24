@@ -30,10 +30,9 @@ def _is_cst_process(name: str, exe: str | None) -> bool:
         return True
     return bool(exe and _CST_EXE_HINT in exe.lower())
 
-_PROCESS_ATTRS = [
-    "pid",
-    "name",
-    "exe",
+_SCAN_ATTRS = ["pid", "name", "exe"]
+
+_DETAIL_ATTRS = [
     "cmdline",
     "create_time",
     "ppid",
@@ -50,6 +49,20 @@ _USAGE_ERRORS = (
     psutil.AccessDenied,
     psutil.ZombieProcess,
 )
+
+
+def _detailed_info(proc: Any, info: dict[str, Any]) -> dict[str, Any]:
+    """Fetch the heavy process attributes only for already-matched processes."""
+    missing = [attr for attr in _DETAIL_ATTRS if attr not in info]
+    if not missing:
+        return info
+    getter = getattr(proc, "as_dict", None)
+    if callable(getter):
+        try:
+            return {**info, **getter(attrs=missing)}
+        except _USAGE_ERRORS:
+            pass
+    return info
 
 
 def _sample_cpu_percent(processes: list[Any], sample_seconds: float) -> dict[int, float]:
@@ -73,15 +86,15 @@ def _sample_cpu_percent(processes: list[Any], sample_seconds: float) -> dict[int
 
 def list_cst_processes(sample_seconds: float = 0.1) -> list[dict[str, Any]]:
     matched: list[tuple[Any, dict[str, Any]]] = []
-    for proc in psutil.process_iter(_PROCESS_ATTRS):
+    for proc in psutil.process_iter(_SCAN_ATTRS):
         try:
             info = proc.info
             name = str(info.get("name") or "")
             exe = info.get("exe")
             if not _is_cst_process(name, str(exe) if exe else None):
                 continue
-            matched.append((proc, info))
-        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            matched.append((proc, _detailed_info(proc, info)))
+        except _USAGE_ERRORS:
             continue
 
     cpu_percent = _sample_cpu_percent(
