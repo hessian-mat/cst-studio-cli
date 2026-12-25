@@ -1,83 +1,57 @@
 name: Publish
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: install uv
-        uses: astral-sh/setup-uv@v10.4.2
-
-      - name: set up python
-        run: uv python install ${{ matrix.python-version }}
-
-      - name: install dependencies
-        run: uv sync --locked --extra dev --python ${{ matrix.python-version }}
-
-      - name: lint
-        run: uv run --python ${{ matrix.python-version }} ruff check .
-
-      - name: test
-        run: uv run --python ${{ matrix.python-version }} pytest
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      id-token: write
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: install uv
-        uses: astral-sh/setup-uv@v10.4.2
-
-      - name: set up python
-        run: uv python install 3.12
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: install dependencies
         run: uv sync --locked --extra dev --python 3.12
 
       - name: check release tag matches package version
         env:
-          TAG_NAME: ${{ github.event.release.tag_name }}
+          TAG_NAME: ${{ github.ref_name }}
         run: |
           version="$(uv run --no-sync python -c "import cst_studio_cli; print(cst_studio_cli.__version__)")"
-          if [ "$TAG_NAME" != "v$version" ] && [ "$TAG_NAME" != "$version" ]; then
-            echo "::error::Release tag '$TAG_NAME' does not match package version '$version' (expected 'v$version')"
-            exit 1
-          fi
-
-      - name: check generated docs are up to date
-        run: uv run --no-sync python scripts/gen_reference.py --check
+          [ "${TAG_NAME#v}" = "$version" ] || { echo "::error::Release tag '$TAG_NAME' does not match '$version'"; exit 1; }
 
       - name: build distribution
         run: uv build --no-sources
 
       - name: validate distribution metadata
-        run: uvx twine check dist/*
+        run: uvx --from twine==7.0.0 twine check --strict dist/*
 
       - name: upload artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-dists
           path: dist/
+          if-no-files-found: error
 
   publish:
-    needs: [test, build]
+    needs: [ci, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: pypi
       url: https://pypi.org/project/cst-studio-cli/
@@ -85,10 +59,26 @@ jobs:
       id-token: write
     steps:
       - name: download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-dists
           path: dist/
 
       - name: publish to pypi
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: create github release
+        run: gh release create "${{ github.ref_name }}" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

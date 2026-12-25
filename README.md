@@ -12,7 +12,7 @@ materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and resu
 
 > **Not affiliated with CST Studio Suite:** this is an independent, community-built project. It is not affiliated with, endorsed by, or sponsored by Dassault Systèmes or the CST Studio Suite team. "CST Studio Suite" is a registered trademark of its owner.
 
-> **AI agents:** read [doc/for-agents.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/for-agents.md) first. It covers whether this machine can run CST, setup, the bundled agent skill, the output and where the workflow rules live.
+> **AI agents:** read [doc/for-agents.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/for-agents.md) first. It covers whether this machine can run CST, setup, the bundled agent skill, and where the cli workflows live.
 
 ## Requirements
 
@@ -90,7 +90,6 @@ a call without invoking the tool.
 
 | Document | Contents |
 | --- | --- |
-| [doc/for-agents.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/for-agents.md) | Entry point for AI agents: environment check, bundled agent skill, output contract, pointers to the skill and its rules |
 | [doc/getting-started.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/getting-started.md) | Requirements, installation, `doctor`, connecting to CST |
 | [doc/cli.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/cli.md) | Output formats, argument sources, types, dry-run, batch, errors, environment variables |
 | [doc/workflows.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/workflows.md) | End-to-end recipes per area: modeling, simulation, results, scripting |
