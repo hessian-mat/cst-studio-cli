@@ -23,7 +23,10 @@ def test_success_envelope_is_minimal() -> None:
     assert len(out.strip().splitlines()) == 1
 
 
-def test_error_envelope_and_text_mode() -> None:
+def test_error_envelope_and_text_mode(tmp_path, monkeypatch) -> None:
+    help_root = tmp_path / "Online Help"
+    help_root.mkdir()
+    monkeypatch.setenv("CST_HELP_ROOT", str(help_root))
     code, payload, err = run_json(["docs", "vba", "--object-name", "NoSuchObject"])
     assert code == 1
     assert err == ""
