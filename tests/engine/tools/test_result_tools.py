@@ -492,7 +492,7 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
     assert '  .ExportType ("S")' in code
     assert '  .Format ("RI")' in code
     assert '  .FrequencyRange ("Full")' in code
-    assert '  .Renormalize ("True")' in code
+    assert '  .Renormalize ("False")' in code
     assert '  .SetNSamples ("2")' in code
     assert "  .Write" in code
     assert ".Fmin" not in code
@@ -504,6 +504,7 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
             "frequency_range": "limited",
             "f_min": 9.5,
             "f_max": 11.0,
+            "num_samples": 21,
         },
         executor=executor,
         project_path=project_path,
@@ -513,10 +514,23 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
     assert '  .FrequencyRange ("Limited")' in code
     assert '  .Fmin ("9.5")' in code
     assert '  .Fmax ("11")' in code
+    assert '  .SetNSamples ("21")' in code
     with pytest.raises(ValidationError):
         run_tool(
             "result export touchstone",
             {"output": "x.s2p", "frequency_range": "limited"},
+            executor=executor,
+            project_path=project_path,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export touchstone",
+            {
+                "output": "x.s2p",
+                "frequency_range": "limited",
+                "f_min": 9.5,
+                "f_max": 11.0,
+            },
             executor=executor,
             project_path=project_path,
         )

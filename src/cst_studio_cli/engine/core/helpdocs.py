@@ -269,9 +269,127 @@ def read_help(
     }
 
 
+_VBA_REFERENCE_CACHE: dict[str, dict[str, dict[str, dict]]] = {}
+_OBJECT_TITLE_RE = re.compile(r"^(?P<name>.+?) Object$")
+_VBA_NO_ARG_METHODS = frozenset(
+    {
+        "Reset", "Create", "Delete", "Start", "Execute", "Apply", "Update",
+        "Write", "Read", "Store", "Close", "Open", "WriteAll", "WriteSelectedSolids",
+    }
+)
+_VBA_METHOD_ARGS_RE = re.compile(
+    r"^(?P<name>[A-Z][A-Za-z0-9_]*)\s*\((?P<args>[^)]*)\)\s*(?P<ret>[A-Za-z][A-Za-z0-9_]*)?\s*$"
+)
+_VBA_METHOD_RET_RE = re.compile(
+    r"^(?P<name>[A-Z][A-Za-z0-9_]*)\s+(?P<ret>int|double|string|bool|name|enum(?:\s+\{[^}]*\})?)$"
+)
+
+
+def _vba_category(topic: str, name: str) -> str:
+    low = topic.lower()
+    lowered = name.lower()
+    if lowered in {"boundary", "background", "symmetry"} or "boundary_object" in low:
+        return "boundary"
+    if "vbamesh" in low:
+        return "mesh"
+    if "vbamonitor" in low:
+        return "monitor"
+    if any(k in low for k in ("vbaport", "discreteport", "floquet", "planewave", "fieldsource")):
+        return "excitation"
+    if "vbalayer" in low or "material" in lowered:
+        return "material"
+    if any(k in low for k in ("postproc", "result", "asciiexport", "colourmap", "farfieldplot", "plot")):
+        return "postprocessing"
+    if any(k in low for k in ("optim", "sweep", "parameter")):
+        return "optimization"
+    if any(
+        k in low
+        for k in ("vbacurves", "vbafaces", "vbabasic", "vbasolido", "loft", "imp_exp", "vbaimpexp", "curve", "face")
+    ):
+        return "geometry"
+    if any(
+        k in lowered
+        for k in ("brick", "cylinder", "cone", "sphere", "torus", "wire", "solid", "extrude", "polygon", "rectangle", "curve", "face")
+    ):
+        return "geometry"
+    if "vbasolver" in low or "solver" in low:
+        return "solver"
+    if any(k in low for k in ("vbaapp", "settings", "units", "project")):
+        return "settings"
+    if any(k in low for k in ("interaction", "pick")):
+        return "interaction"
+    return "other"
+
+
+def _parse_vba_object_page(text: str) -> tuple[str, list[dict]]:
+    lines = [line.strip() for line in text.splitlines()]
+    start = 1 if lines and lines[0].endswith(" Object") else 0
+    description_parts: list[str] = []
+    for line in lines[start:]:
+        if not line:
+            if description_parts:
+                break
+            continue
+        if not line.endswith("."):
+            break
+        description_parts.append(line)
+    if not description_parts:
+        for line in lines[start:]:
+            if line:
+                description_parts.append(line)
+                break
+    methods: list[dict] = []
+    seen: set[str] = set()
+    for line in lines:
+        match = _VBA_METHOD_ARGS_RE.match(line) or _VBA_METHOD_RET_RE.match(line)
+        if match:
+            name = match.group("name")
+            args = match.groupdict().get("args") or ""
+            if name not in seen:
+                seen.add(name)
+                methods.append({"name": name, "args": args.strip()})
+            continue
+        if line in _VBA_NO_ARG_METHODS and line not in seen:
+            seen.add(line)
+            methods.append({"name": line, "args": ""})
+    return " ".join(description_parts)[:1000], methods
+
+
+def vba_object_reference(root: Path | None = None) -> dict[str, dict[str, dict]]:
+    help_root = Path(root).resolve() if root is not None else resolve_help_root()
+    key = str(help_root)
+    cached = _VBA_REFERENCE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    grouped: dict[str, dict[str, dict]] = {}
+    seen: set[str] = set()
+    for entry in help_index(help_root):
+        topic = entry.get("topic", "")
+        if not topic.startswith("mergedProjects/VBA_3D/"):
+            continue
+        match = _OBJECT_TITLE_RE.match(entry.get("title", "").strip())
+        if not match:
+            continue
+        name = match.group("name").strip()
+        if not name or name.lower() in seen:
+            continue
+        description, methods = _parse_vba_object_page(entry.get("text", ""))
+        category = _vba_category(topic, name)
+        seen.add(name.lower())
+        grouped.setdefault(category, {})[name] = {
+            "category": category,
+            "description": description,
+            "methods": methods,
+            "topic": topic,
+        }
+    _VBA_REFERENCE_CACHE[key] = grouped
+    return grouped
+
+
 __all__ = [
     "help_index",
     "read_help",
     "resolve_help_root",
     "search_help",
+    "vba_object_reference",
 ]

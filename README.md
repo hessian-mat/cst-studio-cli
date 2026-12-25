@@ -30,10 +30,8 @@ For development:
 ```shell
 git clone https://github.com/hessian-mat/cst-studio-cli.git cst-studio-cli
 cd cst-studio-cli
-uv sync --extra dev
+uv sync --extra dev    # or pip install -e ".[dev]"
 ```
-
-Without `uv`, `pip install -e ".[dev]"` works too.
 
 Verify the installation and CST discovery:
 
@@ -71,8 +69,8 @@ cst-cli geometry create brick --help
 eval "$(cst-cli completion bash)"
 ```
 
-Every invocation returns a single document — human-readable text by default
-(`-f/--format text|json|json-pretty`, `--json`, or the `CST_FORMAT` environment variable):
+Every invocation returns one JSON document, displayed as text by default. Format 
+with `-f/--format text|json|json-pretty`, `--json`, or `CST_FORMAT`:
 
 ```json
 {"status": "success", "data": {...}}

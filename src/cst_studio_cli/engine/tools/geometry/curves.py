@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...vba import VBABuilder, is_dimension_number, validate_name, vba_escape
 from ..helper import add_history
 from .validation import add_validated_geometry
 from ..registry import (
     Dimension,
+    EntityRef,
     Name,
     ProjectInput,
     ToolContext,
@@ -141,9 +142,16 @@ def analytical_curve_block(
 
 
 def face_block(component: str, name: str, curve_names: list[str]) -> str:
-    builder = VBABuilder("CoverCurve").call("Reset").set("Name", name).set("Component", component)
-    for curve_name in curve_names:
-        builder.set("AddCurve", curve_name)
+    reference = curve_names[0]
+    if ":" not in reference:
+        reference = f"Curves:{reference}"
+    builder = (
+        VBABuilder("CoverCurve")
+        .call("Reset")
+        .set("Name", name)
+        .set("Component", component)
+        .set("Curve", reference)
+    )
     return builder.call("Create").build()
 
 
@@ -246,9 +254,21 @@ class CurveInput(ProjectInput):
 class FaceInput(ProjectInput):
     component: Name = Field(default="component1", description="Component name.")
     name: Name = Field(description="Face name.")
-    curves: list[Name] = Field(
-        min_length=1, description="Closed curve names forming the planar face."
+    curves: list[EntityRef] = Field(
+        min_length=1,
+        description="Closed curve reference: 'container:item' or a curve name.",
     )
+
+    @field_validator("curves")
+    @classmethod
+    def _single_curve(cls, value: list[str]) -> list[str]:
+        if len(value) != 1:
+            raise ValueError(
+                "CST CoverCurve accepts exactly one closed curve reference "
+                "('container:item' or a name in the default 'Curves' container); "
+                "use a curve container whose items form one closed loop"
+            )
+        return value
 
 
 class ExtrudeInput(ShapeInput):
@@ -357,7 +377,7 @@ def create_curve(args: CurveInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("geometry", "create", "face"),
-    description="Create a planar face from one or more closed curves.",
+    description="Create a planar face from a closed curve.",
 )
 def create_face(args: FaceInput, ctx: ToolContext) -> dict[str, Any]:
     code = face_block(args.component, args.name, args.curves)

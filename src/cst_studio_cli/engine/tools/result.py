@@ -126,7 +126,7 @@ class ResultExportTouchstoneInput(ProjectInput):
     f_max: Dimension | None = Field(
         default=None, description="Upper frequency limit for frequency_range='limited'."
     )
-    renormalize: bool = Field(default=True, description="Renormalize to the impedance.")
+    renormalize: bool = Field(default=False, description="Renormalize to the impedance.")
     use_ar_results: bool = Field(default=False, description="Use AR results.")
     num_samples: int = Field(default=0, ge=0, description="Number of samples (0 = all).")
 
@@ -136,6 +136,10 @@ class ResultExportTouchstoneInput(ProjectInput):
             if self.f_min is None or self.f_max is None:
                 raise ValueError(
                     "frequency_range='limited' requires both f_min and f_max"
+                )
+            if self.num_samples < 1:
+                raise ValueError(
+                    "frequency_range='limited' requires num_samples >= 1 "
                 )
             try:
                 low = float(self.f_min)

@@ -61,13 +61,6 @@ def _last_match(pattern: str, text: str) -> str | None:
 
 
 def _fd_solver_config(project_path: str) -> dict[str, Any] | None:
-    """Read the effective FDSolver settings from the saved project history.
-
-    CST has no VBA getters for FrequencySamples/SetNumberOfResultDataSamples, so
-    the model history is the authoritative source for what the next run uses.
-    The last ``With FDSolver`` block is used: CST appends an expanded block
-    (including automatic sample intervals) when it rebuilds the model.
-    """
     path = Path(project_path).expanduser()
     model_mod = path.with_suffix("") / "Model" / "3D" / "Model.mod"
     if not model_mod.is_file():
@@ -137,7 +130,6 @@ def _fd_solver_config(project_path: str) -> dict[str, Any] | None:
 
 
 def _port_count_from_tree(ctx: ToolContext, project_path: str) -> int | None:
-    """Count ports (including Floquet ports) from the project navigation tree."""
     if not Path(project_path).expanduser().is_file():
         return None
     try:
@@ -167,8 +159,8 @@ _STIMULATION_TARGET_MAP = {
     "plane_wave": "Plane wave",
 }
 _FD_MESH_MAP = {"tetrahedral": "Tetrahedral", "hexahedral": "Hexahedral"}
-_MULTILAYER_SWEEP_MAP = {"interpolated": "Interpolated", "discrete": "Discrete"}
-_PRECONDITIONER_MAP = {"ilu": "ILU", "multilevel": "Multilevel"}
+_MULTILAYER_SWEEP_MAP = {"interpolated": "General purpose", "discrete": "Discrete samples only"}
+_PRECONDITIONER_MAP = {"ilu": "Type 1", "multilevel": "Type 2"}
 
 
 class SolverTypeInput(ProjectInput):
@@ -226,7 +218,7 @@ class SolverAccelerationInput(ProjectInput):
     mpi_parallel: bool = Field(default=False, description="Enable MPI parallelization.")
     auto_mpi: bool = Field(default=False, description="Enable automatic MPI.")
     hardware_accel: bool = Field(default=True, description="Enable hardware acceleration.")
-    max_gpus: int = Field(default=4, ge=0, description="Maximum number of GPUs.")
+    max_gpus: int = Field(default=4, ge=1, description="Maximum number of GPUs.")
 
 
 class TimeDomainInput(ProjectInput):
@@ -289,7 +281,6 @@ class IntegralEquationAdvancedInput(ProjectInput):
     max_iterations: int = Field(default=1000, ge=1, le=100000, description="Maximum iterations.")
     preconditioner: Literal["ilu", "multilevel"] = Field(default="ilu", description="Preconditioner type.")
     low_frequency_stabilization: bool = Field(default=False, description="Enable low-frequency stabilization.")
-    mlfmm: bool = Field(default=True, description="Enable MLFMM acceleration.")
 
 
 class MultilayerInput(ProjectInput):
@@ -444,14 +435,20 @@ def solver_frequency_domain(args: FrequencyDomainInput, ctx: ToolContext) -> dic
     description="Configure the eigenmode solver.",
 )
 def solver_eigenmode(args: EigenmodeInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
+    builder = (
         VBABuilder("EigenmodeSolver")
-        .set_value("NumberOfModes", args.num_modes)
-        .set_value("Accuracy", args.accuracy)
-        .set_value("FrequencyMin", args.f_min)
-        .build()
+        .set_value("SetNumberOfModes", args.num_modes)
+        .set_value("SetAccuracy", args.accuracy)
     )
-    return add_history(ctx, args.project_path, "Configure Eigenmode Solver", code)
+    try:
+        nonzero = float(args.f_min) != 0
+    except (TypeError, ValueError):
+        nonzero = True
+    if nonzero:
+        builder.set_raw(
+            "SetFrequencyTarget", f"True, {vba_dimension(args.f_min, 'f_min')}"
+        )
+    return add_history(ctx, args.project_path, "Configure Eigenmode Solver", builder.build())
 
 
 @tool(
@@ -464,10 +461,13 @@ def solver_eigenmode_advanced(args: EigenmodeAdvancedInput, ctx: ToolContext) ->
         .set_value("SetNumberOfModes", args.num_modes)
     )
     if args.frequency_estimate_ghz is not None:
-        builder.set_value("SetFrequencyTarget", args.frequency_estimate_ghz)
-    builder.set_value("SetAccuracy", args.accuracy).set_bool("SetMeshAdaption", False).set_value(
-        "SetSolverOrder", args.solver_order
-    )
+        builder.set_raw(
+            "SetFrequencyTarget",
+            f"True, {vba_dimension(args.frequency_estimate_ghz, 'frequency_estimate_ghz')}",
+        )
+    builder.set_value("SetAccuracy", args.accuracy).set_bool(
+        "SetMeshAdaptationHex", False
+    ).set_value("SetOrderTet", args.solver_order)
     return add_history(
         ctx, args.project_path, "Configure Eigenmode Solver (Advanced)", builder.build()
     )
@@ -478,11 +478,16 @@ def solver_eigenmode_advanced(args: EigenmodeAdvancedInput, ctx: ToolContext) ->
     description="Configure the integral equation solver.",
 )
 def solver_ie(args: IntegralEquationInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
-        VBABuilder("IESolver")
-        .set_value("Accuracy", args.accuracy)
-        .set_value("MaxIterations", args.max_iterations)
-        .build()
+    code = "\n".join(
+        (
+            VBABuilder("IESolver")
+            .set("SetAccuracySetting", "Custom")
+            .set_value("SetiMoMACC_I", args.accuracy)
+            .build(),
+            VBABuilder("FDSolver")
+            .set_value("MaxIterations", args.max_iterations)
+            .build(),
+        )
     )
     return add_history(
         ctx, args.project_path, "Configure Integral Equation Solver", code
@@ -494,14 +499,18 @@ def solver_ie(args: IntegralEquationInput, ctx: ToolContext) -> dict[str, Any]:
     description="Configure advanced IE settings: preconditioner, MLFMM, and more.",
 )
 def solver_ie_advanced(args: IntegralEquationAdvancedInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
-        VBABuilder("IESolver")
-        .set_value("SetAccuracy", args.accuracy)
-        .set_value("SetMaxIterations", args.max_iterations)
-        .set("SetPreconditionerType", _PRECONDITIONER_MAP[args.preconditioner])
-        .set_bool("SetLowFrequencyStabilization", args.low_frequency_stabilization)
-        .set_bool("SetMLFMM", args.mlfmm)
-        .build()
+    code = "\n".join(
+        (
+            VBABuilder("IESolver")
+            .set("SetAccuracySetting", "Custom")
+            .set_value("SetiMoMACC_I", args.accuracy)
+            .set("PreconditionerType", _PRECONDITIONER_MAP[args.preconditioner])
+            .set_bool("LowFrequencyStabilization", args.low_frequency_stabilization)
+            .build(),
+            VBABuilder("FDSolver")
+            .set_value("MaxIterations", args.max_iterations)
+            .build(),
+        )
     )
     return add_history(
         ctx, args.project_path, "Configure Integral Equation Solver (Advanced)", code
@@ -513,15 +522,17 @@ def solver_ie_advanced(args: IntegralEquationAdvancedInput, ctx: ToolContext) ->
     description="Configure the planar multilayer solver.",
 )
 def solver_multilayer(args: MultilayerInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
+    f_min = vba_dimension(args.f_min, "f_min")
+    f_max = vba_dimension(args.f_max, "f_max")
+    fd_block = (
         VBABuilder("FDSolver")
-        .set_value("FrequencyMin", args.f_min)
-        .set_value("FrequencyMax", args.f_max)
-        .set_value("Samples", args.num_samples)
-        .set("SweepType", _MULTILAYER_SWEEP_MAP[args.sweep_type])
-        .set_bool("UseMultilayerSolver", True)
+        .call("Reset")
+        .call_with_args("SetMethod", 'Hexahedral', _MULTILAYER_SWEEP_MAP[args.sweep_type])
+        .set_value("FrequencySamples", args.num_samples)
         .build()
     )
+    ie_block = VBABuilder("IESolver").set_bool("Multilayer", True).build()
+    code = f"Solver.FrequencyRange {f_min}, {f_max}\n{fd_block}\n{ie_block}"
     return add_history(ctx, args.project_path, "Configure Multilayer Solver", code)
 
 

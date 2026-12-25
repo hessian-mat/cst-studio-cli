@@ -265,7 +265,7 @@ def test_component_rectangle_polygon_curve_face() -> None:
 
     _, calls = run_tool(
         "geometry-create-face",
-        {**BASE, "name": "f1", "curves": ["c1", "c2"]},
+        {**BASE, "name": "f1", "curves": ["Curves:c1"]},
     )
     assert calls[0][0] == "Define Face:f1"
     assert calls[0][1] == (
@@ -273,11 +273,20 @@ def test_component_rectangle_polygon_curve_face() -> None:
         "  .Reset\n"
         '  .Name "f1"\n'
         '  .Component "component1"\n'
-        '  .AddCurve "c1"\n'
-        '  .AddCurve "c2"\n'
+        '  .Curve "Curves:c1"\n'
         "  .Create\n"
         "End With"
     )
+    _, calls = run_tool(
+        "geometry-create-face",
+        {**BASE, "name": "f2", "curves": ["rect1"]},
+    )
+    assert '  .Curve "Curves:rect1"' in calls[0][1]
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-create-face",
+            {**BASE, "name": "f3", "curves": ["c1", "c2"]},
+        )
 
 
 def test_create_extrude_and_holes() -> None:
@@ -637,7 +646,6 @@ def test_transfer_tools() -> None:
             **BASE,
             "file_format": "step",
             "file_path": "C:/models/antenna.step",
-            "component": "antenna",
         },
     )
     assert calls[0][0] == "Import STP: C:/models/antenna.step"
@@ -645,12 +653,16 @@ def test_transfer_tools() -> None:
         "With STEP\n"
         "  .Reset\n"
         '  .FileName "C:/models/antenna.step"\n'
-        '  .Name "antenna"\n'
-        '  .Component "antenna"\n'
         '  .Healing "True"\n'
         "  .Read\n"
         "End With"
     )
+    for fmt in ("stp", "sat", "dxf"):
+        with pytest.raises(ValidationError):
+            run_tool(
+                "geometry-import",
+                {**BASE, "file_format": fmt, "file_path": "C:/models/a.bin", "component": "antenna"},
+            )
 
     _, calls = run_tool(
         "geometry-import",
@@ -666,7 +678,7 @@ def test_transfer_tools() -> None:
             **BASE,
             "file_format": "stl",
             "output": "C:/out/part.stl",
-            "component": "antenna",
+            "component": "component1:antenna",
         },
     )
     assert calls[0][0] == "Export STL: C:/out/part.stl"
@@ -674,7 +686,8 @@ def test_transfer_tools() -> None:
         "With STL\n"
         "  .Reset\n"
         '  .FileName "C:/out/part.stl"\n'
-        '  .Component "antenna"\n'
+        '  .Name "antenna"\n'
+        '  .Component "component1"\n'
         "  .Write\n"
         "End With"
     )
@@ -684,7 +697,24 @@ def test_transfer_tools() -> None:
         {**BASE, "file_format": "step", "output": "C:/out/model.step"},
     )
     assert calls[0][0] == "Export STP: C:/out/model.step"
-    assert "  .Component" not in calls[0][1]
+    assert calls[0][1] == (
+        "With STEP\n"
+        "  .Reset\n"
+        '  .FileName "C:/out/model.step"\n'
+        "  .WriteAll\n"
+        "End With"
+    )
 
-    with pytest.raises(ValidationError):
-        run_tool("geometry-export", {**BASE, "file_format": "dxf", "output": "x.dxf"})
+    _, calls = run_tool(
+        "geometry-export",
+        {**BASE, "file_format": "stp", "output": "C:/out/c.stp", "component": "component1"},
+    )
+    assert '  .Write "component1"' in calls[0][1]
+
+    for bad in (
+        {**BASE, "file_format": "dxf", "output": "x.dxf"},
+        {**BASE, "file_format": "obj", "output": "x.obj"},
+        {**BASE, "file_format": "stl", "output": "x.stl"},
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-export", bad)

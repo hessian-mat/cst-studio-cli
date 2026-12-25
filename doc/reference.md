@@ -309,7 +309,7 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry create cylinder` | Create a cylinder along an axis with optional inner radius. |
 | `geometry create ecylinder` | Create an elliptical cylinder. |
 | `geometry create extrude` | Extrude a 2D profile into a 3D solid. |
-| `geometry create face` | Create a planar face from one or more closed curves. |
+| `geometry create face` | Create a planar face from a closed curve. |
 | `geometry create horn` | Create a horn segment from an outer and inner cone (cone subtraction). |
 | `geometry create loft` | Loft between two profiles; --mode selects loft or hollow. |
 | `geometry create polygon` | Define a 3D polygon curve from a list of points. |
@@ -456,14 +456,14 @@ Extrude a 2D profile into a 3D solid.
 
 ### geometry create face
 
-Create a planar face from one or more closed curves.
+Create a planar face from a closed curve.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--component` | str | "component1" | Component name. |
 | `--name` | str | required | Face name. |
-| `--curves` | list[str] | required | Closed curve names forming the planar face. |
+| `--curves` | list[str] | required | Closed curve reference: 'container:item' or a curve name. |
 
 ### geometry create horn
 
@@ -618,9 +618,9 @@ Export the model or a component to a CAD format.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--file-format` | choice: stl, sat, stp, igs, obj, nas | required | CAD format: stl, sat, stp (STEP), igs (IGES), obj, or nas (NASTRAN). |
+| `--file-format` | choice: stl, sat, stp, igs, nas | required | CAD format: stl, sat, stp (STEP), igs (IGES), or nas (NASTRAN). |
 | `--output` | str | required | Output CAD file path. |
-| `--component` | str | - | Restrict export to one component. |
+| `--component` | str | - | Component name, or component:solid for STL export. |
 
 ### geometry import
 
@@ -631,7 +631,7 @@ Import a CAD file (STEP, IGES, STL, SAT, DXF, OBJ) into the project.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--file-format` | choice: sat, stp, stl, igs, dxf, obj | required | CAD format: sat, stp (STEP), stl, igs (IGES), dxf, or obj. |
 | `--file-path` | str | required | Path to the CAD file to import. |
-| `--component` | str | "Import" | Component (and imported name) for the CAD file. |
+| `--component` | str | - | Component name for STL, IGES and OBJ imports; omit for STEP, SAT and DXF. |
 
 ### geometry insert
 
@@ -970,7 +970,6 @@ Add a fixed mesh point at given coordinates.
 | `--x` | number or expression | required | Fixed point X coordinate. |
 | `--y` | number or expression | required | Fixed point Y coordinate. |
 | `--z` | number or expression | required | Fixed point Z coordinate. |
-| `--name` | str | - | Optional fixed point name. |
 
 ### mesh fpbavoid
 
@@ -1273,6 +1272,7 @@ Add a plane-wave excitation with direction and polarization.
 | `--phi-deg` | float | 0 | Incidence phi angle in degrees. |
 | `--e-theta` | float | 1.0 | Theta field amplitude. |
 | `--e-phi` | float | 0.0 | Phi field amplitude. |
+| `--reference-frequency` | float | 1.0 | Reference frequency for circular polarization, in project frequency units. |
 
 ### port create waveguide
 
@@ -1590,7 +1590,7 @@ Export S/Y/Z parameters of an opened results project through CST's TOUCHSTONE ex
 | `--frequency-range` | choice: full, limited | "full" | Frequency range selector: full, or limited (requires f_min and f_max). |
 | `--f-min` | number or expression | - | Lower frequency limit for frequency_range='limited'. |
 | `--f-max` | number or expression | - | Upper frequency limit for frequency_range='limited'. |
-| `--renormalize` | bool | true | Renormalize to the impedance. |
+| `--renormalize` | bool | false | Renormalize to the impedance. |
 | `--use-ar-results` | bool | false | Use AR results. |
 | `--num-samples` | int | 0 | Number of samples (0 = all). |
 
@@ -1970,7 +1970,6 @@ Configure advanced IE settings: preconditioner, MLFMM, and more.
 | `--max-iterations` | int | 1000 | Maximum iterations. |
 | `--preconditioner` | choice: ilu, multilevel | "ilu" | Preconditioner type. |
 | `--low-frequency-stabilization` | bool | false | Enable low-frequency stabilization. |
-| `--mlfmm` | bool | true | Enable MLFMM acceleration. |
 
 ### solver info
 
@@ -2095,4 +2094,4 @@ List available CST VBA objects, optionally filtered by category.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--category` | choice: boundary, excitation, geometry, interaction, material, mesh, monitor, optimization, postprocessing, settings, solver | - | Optional object category filter. |
+| `--category` | choice: boundary, excitation, geometry, interaction, material, mesh, monitor, optimization, other, postprocessing, settings, solver | - | Optional object category filter. |

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Literal
 
@@ -68,6 +69,11 @@ class PlaneWaveInput(ProjectInput):
     phi_deg: float = Field(default=0, description="Incidence phi angle in degrees.")
     e_theta: float = Field(default=1.0, description="Theta field amplitude.")
     e_phi: float = Field(default=0.0, description="Phi field amplitude.")
+    reference_frequency: float = Field(
+        default=1.0,
+        gt=0,
+        description="Reference frequency for circular polarization, in project frequency units.",
+    )
 
 
 class FloquetPortInput(ProjectInput):
@@ -182,26 +188,54 @@ def create_lumped(args: LumpedElementInput, ctx: ToolContext) -> dict[str, Any]:
     )
 
 
+def _plane_wave_vectors(
+    theta_deg: float, phi_deg: float, e_theta: float, e_phi: float
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    theta = math.radians(theta_deg)
+    phi = math.radians(phi_deg)
+    normal = (
+        math.sin(theta) * math.cos(phi),
+        math.sin(theta) * math.sin(phi),
+        math.cos(theta),
+    )
+    theta_hat = (
+        math.cos(theta) * math.cos(phi),
+        math.cos(theta) * math.sin(phi),
+        -math.sin(theta),
+    )
+    phi_hat = (-math.sin(phi), math.cos(phi), 0.0)
+    evec = tuple(e_theta * t + e_phi * p for t, p in zip(theta_hat, phi_hat))
+    norm = math.sqrt(sum(component * component for component in evec))
+    if norm < 1e-12:
+        evec = theta_hat
+    else:
+        evec = tuple(component / norm for component in evec)
+    return normal, evec  # type: ignore[return-value]
+
+
+def _vba_vector(values: tuple[float, float, float]) -> str:
+    return ", ".join(f"{component:.6g}" for component in values)
+
+
 @tool(
     path=("port", "create", "plane-wave"),
     description="Add a plane-wave excitation with direction and polarization.",
 )
 def create_plane_wave(args: PlaneWaveInput, ctx: ToolContext) -> dict[str, Any]:
+    normal, evec = _plane_wave_vectors(
+        args.theta_deg, args.phi_deg, args.e_theta, args.e_phi
+    )
     builder = (
         VBABuilder("PlaneWave")
         .call("Reset")
-        .set("Normal", "z")
-        .set("Polarization", args.polarization)
+        .set_raw("Normal", _vba_vector(normal))
+        .set_raw("EVector", _vba_vector(evec))
+        .set("Polarization", "Circular" if args.polarization == "circular" else "Linear")
     )
     if args.polarization == "circular":
-        builder.set("CircularPolarization", "Left")
-    else:
-        builder.set_value("EFieldVector", args.e_theta)
-    builder.set_value("Theta", args.theta_deg).set_value("Phi", args.phi_deg).set_value(
-        "PolarizationAngle", 0
-    ).set_value("EFieldAmplitudeTheta", args.e_theta).set_value(
-        "EFieldAmplitudePhi", args.e_phi
-    ).call("Store")
+        builder.set("CircularDirection", "Left")
+        builder.set_value("ReferenceFrequency", args.reference_frequency)
+    builder.call("Store")
     return add_history(ctx, args.project_path, "Add Plane Wave", builder.build())
 
 
@@ -303,13 +337,7 @@ def port_list(args: PortListInput, ctx: ToolContext) -> dict[str, Any]:
     description="Delete a port by its number.",
 )
 def port_delete(args: PortDeleteInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
-        VBABuilder("Port")
-        .call("Reset")
-        .set_value("PortNumber", args.port_number)
-        .call("Delete")
-        .build()
-    )
+    code = VBABuilder("Port").set_raw("Delete", str(args.port_number)).build()
     return add_history(
         ctx, args.project_path, f"delete port: {args.port_number}", code
     )

@@ -31,7 +31,9 @@ def help_tree(tmp_path: Path, monkeypatch) -> Path:
     vba_dir.mkdir(parents=True)
     (vba_dir / "brick.htm").write_text(
         "<html><head><title>Brick Object</title></head><body>"
-        "<p>With Brick .Reset .Name .Create</p></body></html>",
+        "<p>Defines a rectangular brick.</p>"
+        "<p>Reset</p><p>Name ( name brickname )</p><p>Create</p>"
+        "</body></html>",
         encoding="utf-8",
     )
     static_dir = python_dir / "_static"
@@ -147,12 +149,13 @@ def test_docs_root_resolution(help_tree: Path, monkeypatch) -> None:
         run("docs read", {"topic": "Python/extrude.html"})
 
 
-def test_docs_vba() -> None:
+def test_docs_vba(help_tree: Path) -> None:
     result = run("docs vba", {"object_name": "Brick"})
     assert result["object_name"] == "Brick"
     assert result["category"] == "geometry"
     assert result["methods"]
     assert result["usage_example"].startswith("With Brick")
+    assert result["topic"] == "mergedProjects/VBA_3D/brick.htm"
     result = run("docs vba", {"object_name": "brick"})
     assert result["object_name"] == "Brick"
     with pytest.raises(ValueError, match="not found"):

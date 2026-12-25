@@ -63,19 +63,23 @@ def docs_vba(args: DocsVbaInput, ctx: ToolContext) -> dict[str, Any]:
             for objects in load_vba_reference().values()
             for name in objects
         )
+        preview = ", ".join(available[:20]) + ("..." if len(available) > 20 else "")
         raise ValueError(
-            f"VBA object '{args.object_name}' not found in reference; "
-            f"available objects include: {', '.join(available)}"
+            f"VBA object '{args.object_name}' not found in the installed CST Online Help; "
+            f"available objects include: {preview}"
         )
     category, name, data = found
     methods = list(data.get("methods", []))
-    return {
+    result = {
         "object_name": name,
         "category": category,
         "description": data.get("description", ""),
         "methods": methods,
         "usage_example": build_usage_example(name, methods),
     }
+    if data.get("topic"):
+        result["topic"] = data["topic"]
+    return result
 
 
 __all__ = [

@@ -90,7 +90,27 @@ def test_vba_execute_and_add_history() -> None:
     assert ex.history_kwargs[-1]["validate"] is False
 
 
-def test_vba_help_and_objects() -> None:
+def test_vba_help_and_objects(tmp_path, monkeypatch) -> None:
+    help_root = tmp_path / "Online Help"
+    vba = help_root / "mergedProjects" / "VBA_3D"
+    brick = vba / "common_vbabasicsolids" / "common_vbabrick_object.htm"
+    brick.parent.mkdir(parents=True)
+    brick.write_text(
+        "<html><head><title>Brick Object</title></head><body>"
+        "<p>Defines a brick.</p><p>Reset</p><p>Name ( name brickname )</p><p>Create</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+    material = vba / "special_vbalayer" / "special_vbalayer_material_object.htm"
+    material.parent.mkdir(parents=True)
+    material.write_text(
+        "<html><head><title>Material Object</title></head><body>"
+        "<p>Defines a material.</p><p>Reset</p><p>Name ( name materialname )</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CST_HELP_ROOT", str(help_root))
+
     result, _ = run("docs vba", {"object_name": "Brick"})
     assert result["object_name"] == "Brick"
     assert result["category"] == "geometry"

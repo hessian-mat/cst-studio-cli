@@ -85,8 +85,14 @@ cst-cli geometry rename --project-path D:/work/patch.cst --solid component1:patc
 cst-cli geometry set-color --project-path D:/work/patch.cst --solid component1:patch --color-r 1.0 --color-g 0.5 --color-b 0.0
 cst-cli geometry delete --project-path D:/work/patch.cst --solid component1:via
 cst-cli geometry export --project-path D:/work/patch.cst --file-format stp --output D:/work/patch.stp
-cst-cli geometry import --project-path D:/work/patch.cst --file-format stp --file-path D:/work/in.stp --component Import
+cst-cli geometry import --project-path D:/work/patch.cst --file-format stp --file-path D:/work/in.stp
 ```
+
+`geometry export` supports `stl`, `sat`, `stp`, `igs` and `nas`; OBJ is import-only. STL
+export writes one solid, so pass `--component component:solid`. `geometry import` accepts
+`--component` only for `stl`, `igs` and `obj`; omit it for `stp`, `sat` and `dxf`.
+`geometry create face --curves` takes one closed curve reference (`Curves:rect1` or
+`container:item`).
 
 The geometry group also covers cones, spheres, tori, elliptical cylinders, wires,
 2D rectangles and polygons, analytical curves, faces, extrudes, polygon-extrudes, lofts,
@@ -156,6 +162,9 @@ cst-cli mesh quality --project-path D:/work/patch.cst
 Other mesh commands: `mesh pml`, `mesh min-step`, `mesh fpbavoid`, `mesh fixpoint`,
 `mesh group`.
 
+`mesh pml --reflection-level-db -30` takes the level in dB and converts it to CST 2025's
+`Boundary.Reflection` amplitude factor `10^(dB/20)`.
+
 ## Solver, monitors and simulation
 
 ```shell
@@ -186,13 +195,14 @@ or the timeout expires. Solver configuration is also available per solver type:
 
 ## Results
 
-Results tools read the project files on disk. Leave `--allow-interactive false` (default)
-and keep the project closed; set it to `true` only when the project is open in CST.
+Read-only result queries work on a closed project. Tools that export through the live
+modeler (`result list fields`, `result clear`, `result export field/farfield/touchstone/voltage`,
+`result get 2d`) require the project to be open in CST; pass `--allow-interactive true` where
+the flag exists.
 
 ```shell
 cst-cli result list runs --project-path D:/work/patch.cst
 cst-cli result list sparams --project-path D:/work/patch.cst
-cst-cli result list fields --project-path D:/work/patch.cst
 
 # Export by port selectors or by exact result_tree path
 cst-cli result export sparams --project-path D:/work/patch.cst \
@@ -202,7 +212,8 @@ cst-cli result get 1d --project-path D:/work/patch.cst \
 cst-cli result export touchstone --project-path D:/work/patch.cst \
   --output D:/work/patch.s2p --impedance 50
 
-cst-cli result list fields --project-path D:/work/patch.cst
+# The commands below need the project open in CST
+cst-cli result list fields --project-path D:/work/patch.cst --allow-interactive true
 cst-cli result export farfield --project-path D:/work/patch.cst \
   --kind grid --monitor farfield --output D:/work/farfield.csv
 cst-cli result export voltage --project-path D:/work/patch.cst \
@@ -266,14 +277,14 @@ user code are reported as `execution_failed`.
 ```shell
 cst-cli docs search "waveguide port"            # offline full-text search of CST help
 cst-cli docs read "VBA/..." --max-chars 8000   # use a topic path returned by docs search
-cst-cli docs vba Boundary                   # curated VBA reference + usage example
-cst-cli vba objects                         # list known VBA objects
+cst-cli docs vba Boundary                   # VBA object reference from local help
+cst-cli vba objects                         # list VBA objects from local help
 cst-cli vba execute --project-path D:/work/patch.cst --code 'MsgBox "hello"'
 cst-cli vba add-history --project-path D:/work/patch.cst --code '...'
 ```
 
 `vba execute` and `vba add-history` run the VBA safety check by default
 (`--validate false` disables it). Add `-v` to any command to print the generated VBA block
-to stderr before it runs. Use `docs search`/`docs read` when the curated VBA reference does
-not cover an object; they read the local CST Online Help (`CST_HELP_ROOT` overrides the
-location).
+to stderr before it runs. `docs vba` and `vba objects` are built from the installed CST
+Online Help, the same help root used by `docs search`/`docs read` (`CST_HELP_ROOT`
+overrides the location); if the Online Help is missing they fail with a clear error.

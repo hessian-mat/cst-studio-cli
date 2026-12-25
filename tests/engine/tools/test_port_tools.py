@@ -136,21 +136,18 @@ def test_port_plane_wave_floquet_multipin_list_delete() -> None:
     assert last_code(ex) == (
         "With PlaneWave\n"
         "  .Reset\n"
-        '  .Normal "z"\n'
-        '  .Polarization "linear"\n'
-        '  .EFieldVector "1"\n'
-        '  .Theta "0"\n'
-        '  .Phi "0"\n'
-        '  .PolarizationAngle "0"\n'
-        '  .EFieldAmplitudeTheta "1"\n'
-        '  .EFieldAmplitudePhi "0"\n'
+        "  .Normal 0, 0, 1\n"
+        "  .EVector 1, 0, 0\n"
+        '  .Polarization "Linear"\n'
         "  .Store\n"
         "End With"
     )
     _, ex = run("port create plane-wave", {"polarization": "circular"})
     code = last_code(ex)
-    assert '  .CircularPolarization "Left"' in code
-    assert ".EFieldVector" not in code
+    assert '  .Polarization "Circular"' in code
+    assert '  .CircularDirection "Left"' in code
+    assert '  .ReferenceFrequency "1"' in code
+    assert "  .EVector" in code
 
     _, ex = run("port create floquet", {"orientation": "zmax", "num_modes": 3})
     assert last_code(ex) == (
@@ -214,8 +211,6 @@ def test_port_plane_wave_floquet_multipin_list_delete() -> None:
     assert ex.history[0][0] == "delete port: 3"
     assert last_code(ex) == (
         "With Port\n"
-        "  .Reset\n"
-        '  .PortNumber "3"\n'
-        "  .Delete\n"
+        "  .Delete 3\n"
         "End With"
     )

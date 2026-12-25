@@ -58,6 +58,11 @@ def test_mesh_type_density_adaptive_pml() -> None:
     assert ex.history[0][0] == "Set Mesh Type"
     assert last_code(ex) == 'With Mesh\n  .MeshType "Tetrahedral"\nEnd With'
 
+    _, ex = run("mesh type", {"mesh_type": "hexahedral"})
+    assert last_code(ex) == 'With Mesh\n  .MeshType "PBA"\nEnd With'
+    _, ex = run("mesh type", {"mesh_type": "hexahedral_tlm"})
+    assert last_code(ex) == 'With Mesh\n  .MeshType "HexahedralTLM"\nEnd With'
+
     _, ex = run("mesh density", {})
     assert ex.history[0][0] == "Set Mesh Density"
     assert last_code(ex) == (
@@ -93,8 +98,8 @@ def test_mesh_type_density_adaptive_pml() -> None:
     _, ex = run("mesh pml", {})
     assert last_code(ex) == (
         "With Boundary\n"
-        '  .SetPMLMinimumLayers "4"\n'
-        '  .SetPMLReflectionLevel "-40"\n'
+        '  .Layer "4"\n'
+        '  .Reflection "0.01"\n'
         "End With"
     )
     with pytest.raises(ValidationError):
@@ -117,27 +122,24 @@ def test_mesh_min_step_fpbavoid_refinement_fixpoint_group() -> None:
     )
     assert ex.history[0][0] == "Add Mesh Refinement:comp:s1"
     assert last_code(ex) == (
-        "With MeshAdaption3D\n"
-        '  .Name "comp:s1"\n'
-        '  .RefinementFactor "2.5"\n'
-        "  .SetLocalRefinement\n"
+        "With Solid\n"
+        '  .SetMeshRefinement "comp:s1", True, 2.5, True, 2.5\n'
         "End With"
     )
 
     _, ex = run(
         "mesh fixpoint",
-        {"x": 1, "y": "y0", "z": 0, "name": "p1"},
+        {"x": 1, "y": "y0", "z": 0},
     )
-    assert ex.history[0][0] == "Add Fixed Point:p1"
+    assert ex.history[0][0] == "Add Fixed Point"
     assert last_code(ex) == (
         "With Mesh\n"
-        '  .FixedPointName "p1"\n'
-        '  .AddFixedPoint "1", "y0", "0"\n'
+        '  .AddFixpoint "1", "y0", "0"\n'
         "End With"
     )
     _, ex = run("mesh fixpoint", {"x": 1, "y": 2, "z": 3})
     assert ex.history[0][0] == "Add Fixed Point"
-    assert '.FixedPointName' not in last_code(ex)
+    assert ".FixedPointName" not in last_code(ex)
 
     result, ex = run(
         "mesh group",

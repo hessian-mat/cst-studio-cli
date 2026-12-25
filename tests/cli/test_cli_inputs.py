@@ -255,6 +255,8 @@ def test_export_file_format_flag_is_plain() -> None:
             "stl",
             "--output",
             "out.stl",
+            "--component",
+            "component1:patch",
             "--dry-run",
         ]
     )

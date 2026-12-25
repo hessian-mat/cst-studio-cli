@@ -1,16 +1,13 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
+from ..core import helpdocs
 from .helper import execute_now, show_vba
 from .registry import ProjectInput, ToolContext, ToolInput, tool
 
-_VBA_REFERENCE_FILE = Path(__file__).resolve().parents[2] / "data" / "vba_reference.json"
-_VBA_REFERENCE: dict[str, dict[str, dict[str, Any]]] | None = None
 _NO_ARG_METHODS = frozenset(
     {
         "Reset", "Create", "Delete", "Start", "Execute", "Apply",
@@ -20,22 +17,7 @@ _NO_ARG_METHODS = frozenset(
 
 
 def load_vba_reference() -> dict[str, dict[str, dict[str, Any]]]:
-    global _VBA_REFERENCE
-    if _VBA_REFERENCE is not None:
-        return _VBA_REFERENCE
-    raw: dict[str, Any] = {}
-    if _VBA_REFERENCE_FILE.is_file():
-        raw = json.loads(_VBA_REFERENCE_FILE.read_text(encoding="utf-8"))
-    objects = raw.get("objects", raw)
-    grouped: dict[str, dict[str, dict[str, Any]]] = {}
-    if isinstance(objects, dict):
-        for object_name, object_data in objects.items():
-            if not isinstance(object_data, dict):
-                continue
-            category = str(object_data.get("category", "other"))
-            grouped.setdefault(category, {})[object_name] = object_data
-    _VBA_REFERENCE = grouped
-    return grouped
+    return helpdocs.vba_object_reference()
 
 
 def find_vba_object(
@@ -93,6 +75,20 @@ class VbaAddHistoryInput(ProjectInput):
     )
 
 
+_VBA_CATEGORIES = (
+    "boundary",
+    "excitation",
+    "geometry",
+    "interaction",
+    "material",
+    "mesh",
+    "monitor",
+    "optimization",
+    "other",
+    "postprocessing",
+    "settings",
+    "solver",
+)
 VbaCategory = Literal[
     "boundary",
     "excitation",
@@ -102,6 +98,7 @@ VbaCategory = Literal[
     "mesh",
     "monitor",
     "optimization",
+    "other",
     "postprocessing",
     "settings",
     "solver",
@@ -118,11 +115,10 @@ class VbaObjectsInput(ToolInput):
     def _validate_category(cls, value: Any) -> Any:
         if value is None:
             return value
-        reference = load_vba_reference()
-        if value not in reference:
+        if value not in _VBA_CATEGORIES:
             raise ValueError(
                 f"Unknown category '{value}'; valid categories: "
-                f"{', '.join(sorted(reference))}"
+                f"{', '.join(sorted(_VBA_CATEGORIES))}"
             )
         return value
 
@@ -162,12 +158,7 @@ def vba_add_history(args: VbaAddHistoryInput, ctx: ToolContext) -> dict[str, Any
 def vba_objects(args: VbaObjectsInput, ctx: ToolContext) -> dict[str, Any]:
     reference = load_vba_reference()
     if args.category:
-        if args.category not in reference:
-            raise ValueError(
-                f"Unknown category '{args.category}'; valid categories: "
-                f"{', '.join(sorted(reference))}"
-            )
-        objects = reference[args.category]
+        objects = reference.get(args.category, {})
         return {
             "category": args.category,
             "count": len(objects),

@@ -44,8 +44,9 @@ lists Design Environments with their open projects.
   `cst-cli env dialogs stop` to stop it and retrieve the log. Dialog automation is
   Windows-only (`platform_supported: false` elsewhere).
 - **Results reads while the project is open** — result tools default to
-  `--allow-interactive false`. Either close the project or pass
-  `--allow-interactive true` and be ready for CST prompts.
+  `--allow-interactive false`. Live-modeler result tools (`list fields`, `clear`,
+  `export field/farfield/touchstone/voltage`, `get 2d`) require the project to be open;
+  pass `--allow-interactive true` where the flag exists and be ready for CST prompts.
 
 ## Argument and output problems
 
@@ -67,6 +68,7 @@ lists Design Environments with their open projects.
 
 ## Offline help
 
-`docs search` / `docs read` / `docs vba` need the local CST Online Help. If the topic path
-is wrong or the help root is not found, `doctor` shows `help_dir_exists: false`; set
+`docs search`, `docs read`, `docs vba` and `vba objects` read the local CST Online Help
+(`vba objects` / `docs vba` build the VBA object reference from it). If the topic path is
+wrong or the help root is not found, `doctor` shows `help_dir_exists: false`; set
 `CST_HELP_ROOT` to the `Online Help` directory of your CST installation.

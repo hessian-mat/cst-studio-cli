@@ -26,10 +26,10 @@ _MESH_QUERY_FIELDS = [
 
 
 _MESH_TYPE_MAP = {
-    "hexahedral": "Hexahedral",
+    "hexahedral": "PBA",
     "tetrahedral": "Tetrahedral",
     "surface": "Surface",
-    "hexahedral_tlm": "Hexahedral TLM",
+    "hexahedral_tlm": "HexahedralTLM",
 }
 _MESH_DENSITY_MAP = {"hexahedral": "Hex", "tetrahedral": "Tet"}
 
@@ -59,9 +59,7 @@ class MeshAdaptiveInput(ProjectInput):
 
 class MeshPmlInput(ProjectInput):
     num_layers: int = Field(default=4, ge=4, le=12, description="Minimum PML layers.")
-    reflection_level_db: float = Field(
-        default=-40, ge=-80, le=-20, description="PML reflection level in dB."
-    )
+    reflection_level_db: float = Field(default=-40, ge=-80, le=-20, description="PML reflection level in dB.")
 
 
 class MeshMinStepInput(ProjectInput):
@@ -81,7 +79,6 @@ class MeshFixpointInput(ProjectInput):
     x: Dimension = Field(description="Fixed point X coordinate.")
     y: Dimension = Field(description="Fixed point Y coordinate.")
     z: Dimension = Field(description="Fixed point Z coordinate.")
-    name: Name | None = Field(default=None, description="Optional fixed point name.")
 
 
 class MeshGroupInput(ProjectInput):
@@ -177,10 +174,13 @@ def mesh_adaptive(args: MeshAdaptiveInput, ctx: ToolContext) -> dict[str, Any]:
     description="Configure PML absorbing layer properties.",
 )
 def mesh_pml(args: MeshPmlInput, ctx: ToolContext) -> dict[str, Any]:
+    # CST Boundary API: Layer(n) and Reflection(r) where r is the amplitude
+    # reflection factor (CST default 0.0001 = -80 dB), not dB itself.
+    reflection = 10 ** (args.reflection_level_db / 20.0)
     code = (
         VBABuilder("Boundary")
-        .set_value("SetPMLMinimumLayers", args.num_layers)
-        .set_value("SetPMLReflectionLevel", args.reflection_level_db)
+        .set_value("Layer", args.num_layers)
+        .set("Reflection", f"{reflection:.6g}")
         .build()
     )
     return add_history(ctx, args.project_path, "Set PML Properties", code)
@@ -210,11 +210,14 @@ def mesh_fpbavoid(args: MeshFpbAvoidInput, ctx: ToolContext) -> dict[str, Any]:
 )
 def mesh_refinement(args: MeshRefinementInput, ctx: ToolContext) -> dict[str, Any]:
     reference = args.solid
+    factor = f"{args.refinement_factor:g}"
+    # CST Solid API: SetMeshRefinement(solid, edgeRefine, edgeFact, volumeRefine, volumeFact)
     code = (
-        VBABuilder("MeshAdaption3D")
-        .set("Name", reference)
-        .set_value("RefinementFactor", args.refinement_factor)
-        .call("SetLocalRefinement")
+        VBABuilder("Solid")
+        .set_raw(
+            "SetMeshRefinement",
+            f'"{vba_escape(reference, "solid")}", True, {factor}, True, {factor}',
+        )
         .build()
     )
     return add_history(
@@ -228,11 +231,8 @@ def mesh_refinement(args: MeshRefinementInput, ctx: ToolContext) -> dict[str, An
 )
 def mesh_fixpoint(args: MeshFixpointInput, ctx: ToolContext) -> dict[str, Any]:
     builder = VBABuilder("Mesh")
-    if args.name is not None:
-        builder.set("FixedPointName", args.name)
-    builder.set_triple("AddFixedPoint", args.x, args.y, args.z)
-    label = f"Add Fixed Point:{args.name}" if args.name else "Add Fixed Point"
-    return add_history(ctx, args.project_path, label, builder.build())
+    builder.set_triple("AddFixpoint", args.x, args.y, args.z)
+    return add_history(ctx, args.project_path, "Add Fixed Point", builder.build())
 
 
 @tool(

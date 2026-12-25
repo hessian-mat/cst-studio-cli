@@ -163,9 +163,10 @@ by tools that do not emit VBA (for example `docs search`).
 | `CST_HELP_ROOT` | Override the local CST help root directory |
 | `CST_DESIGN_ENVIRONMENT_EXE` | Override the Design Environment executable path |
 
-The five `CST_*` variables other than `CST_FORMAT` are read by `engine/settings.py`
-(pydantic-settings, case-insensitive, empty values ignored) and by `doctor`. `CST_DISCOVER`
-accepts standard boolean spellings (`0`, `false`, `no`).
+All `CST_*` variables are read through one pydantic-settings model in
+`src/cst_studio_cli/settings.py`: case-insensitive, empty values ignored, unknown variables
+ignored. `CST_DISCOVER` accepts standard boolean spellings (`0`, `false`, `no`, `off`);
+`CST_FORMAT` treats whitespace-only values as unset.
 
 ## Discovering commands
 

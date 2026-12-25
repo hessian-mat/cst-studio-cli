@@ -11,6 +11,7 @@ from cloup import OptionGroup
 
 from .. import __version__
 from ..engine.tools import all_tools, get_tool
+from ..settings import Settings
 from ..engine.tools.registry import ToolDef
 from . import dispatch
 from . import params as params_mod
@@ -23,14 +24,17 @@ PROG = "cst-cli"
 COMPLETION_SHELLS: tuple[str, ...] = ("bash", "zsh", "fish", "powershell")
 COMPLETE_VAR = f"_{PROG.upper().replace('-', '_')}_COMPLETE"
 
-HELP_ENVIRONMENT: tuple[tuple[str, str], ...] = (
-    ("CST_FORMAT", "Default output format: text, json or json-pretty."),
-    ("CST_INSTALL_ROOT", "Pin the CST Studio Suite installation instead of discovering one."),
-    ("CST_DISCOVER=0", "Skip scanning Program Files for a CST installation."),
-    ("CST_MATERIALS_LIBRARY", "Override the materials library directory."),
-    ("CST_HELP_ROOT", "Override the local CST help root directory."),
-    ("CST_DESIGN_ENVIRONMENT_EXE", "Override the Design Environment executable path."),
-)
+_ENV_DISPLAY = {"discover": "CST_DISCOVER=0"}
+
+
+def _environment_help() -> tuple[tuple[str, str], ...]:
+    return tuple(
+        (_ENV_DISPLAY.get(name, f"CST_{name.upper()}"), field.description or "")
+        for name, field in Settings.model_fields.items()
+    )
+
+
+HELP_ENVIRONMENT: tuple[tuple[str, str], ...] = _environment_help()
 
 NAMESPACE_HELP: dict[str, str] = {
     "boundary": "Boundary conditions, background and symmetry settings.",

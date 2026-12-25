@@ -149,11 +149,12 @@ def test_solver_td_fd_eigenmode_ie_multilayer() -> None:
     _, ex = run("solver eigenmode", {})
     assert last_code(ex) == (
         "With EigenmodeSolver\n"
-        '  .NumberOfModes "5"\n'
-        '  .Accuracy "1e-06"\n'
-        '  .FrequencyMin "0"\n'
+        '  .SetNumberOfModes "5"\n'
+        '  .SetAccuracy "1e-06"\n'
         "End With"
     )
+    _, ex = run("solver eigenmode", {"f_min": 2.5})
+    assert '  .SetFrequencyTarget True, "2.5"' in last_code(ex)
 
     _, ex = run(
         "solver eigenmode-advanced",
@@ -162,10 +163,10 @@ def test_solver_td_fd_eigenmode_ie_multilayer() -> None:
     assert last_code(ex) == (
         "With EigenmodeSolver\n"
         '  .SetNumberOfModes "4"\n'
-        '  .SetFrequencyTarget "2.5"\n'
+        '  .SetFrequencyTarget True, "2.5"\n'
         '  .SetAccuracy "1e-06"\n'
-        '  .SetMeshAdaption "False"\n'
-        '  .SetSolverOrder "2"\n'
+        '  .SetMeshAdaptationHex "False"\n'
+        '  .SetOrderTet "2"\n'
         "End With"
     )
     _, ex = run("solver eigenmode-advanced", {})
@@ -174,7 +175,10 @@ def test_solver_td_fd_eigenmode_ie_multilayer() -> None:
     _, ex = run("solver ie", {})
     assert last_code(ex) == (
         "With IESolver\n"
-        '  .Accuracy "0.001"\n'
+        '  .SetAccuracySetting "Custom"\n'
+        '  .SetiMoMACC_I "0.001"\n'
+        "End With\n"
+        "With FDSolver\n"
         '  .MaxIterations "1000"\n'
         "End With"
     )
@@ -182,22 +186,26 @@ def test_solver_td_fd_eigenmode_ie_multilayer() -> None:
     _, ex = run("solver ie-advanced", {})
     assert last_code(ex) == (
         "With IESolver\n"
-        '  .SetAccuracy "0.001"\n'
-        '  .SetMaxIterations "1000"\n'
-        '  .SetPreconditionerType "ILU"\n'
-        '  .SetLowFrequencyStabilization "False"\n'
-        '  .SetMLFMM "True"\n'
+        '  .SetAccuracySetting "Custom"\n'
+        '  .SetiMoMACC_I "0.001"\n'
+        '  .PreconditionerType "Type 1"\n'
+        '  .LowFrequencyStabilization "False"\n'
+        "End With\n"
+        "With FDSolver\n"
+        '  .MaxIterations "1000"\n'
         "End With"
     )
 
     _, ex = run("solver multilayer", {"f_max": 12})
     assert last_code(ex) == (
+        'Solver.FrequencyRange "0", "12"\n'
         "With FDSolver\n"
-        '  .FrequencyMin "0"\n'
-        '  .FrequencyMax "12"\n'
-        '  .Samples "501"\n'
-        '  .SweepType "Interpolated"\n'
-        '  .UseMultilayerSolver "True"\n'
+        "  .Reset\n"
+        '  .SetMethod "Hexahedral", "General purpose"\n'
+        '  .FrequencySamples "501"\n'
+        "End With\n"
+        "With IESolver\n"
+        '  .Multilayer "True"\n'
         "End With"
     )
     with pytest.raises(ValidationError):

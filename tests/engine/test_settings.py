@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
+from cst_studio_cli.cli.settings import CliSettings
 from cst_studio_cli.engine.settings import CstSettings
+from cst_studio_cli.settings import Settings
 
 
 def _clear_env(monkeypatch) -> None:
@@ -36,3 +41,53 @@ def test_empty_and_unrelated_variables(monkeypatch) -> None:
     settings = CstSettings()
     assert settings.materials_library is None
     assert settings.install_root is None
+
+
+def test_settings_single_class_and_aliases() -> None:
+    assert CstSettings is Settings
+    assert CliSettings is Settings
+
+
+def test_reads_all_environment_variables_case_insensitively(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("cst_format", "json")
+    monkeypatch.setenv("cst_install_root", str(tmp_path / "root"))
+    monkeypatch.setenv("cst_help_root", str(tmp_path / "help"))
+    monkeypatch.setenv("cst_design_environment_exe", str(tmp_path / "de.exe"))
+    monkeypatch.setenv("cst_materials_library", str(tmp_path / "materials"))
+    monkeypatch.setenv("CST_DISCOVER", "false")
+    settings = Settings()
+    assert settings.format == "json"
+    assert settings.install_root == tmp_path / "root"
+    assert settings.help_root == tmp_path / "help"
+    assert settings.design_environment_exe == tmp_path / "de.exe"
+    assert settings.materials_library == tmp_path / "materials"
+    assert settings.discover is False
+
+
+@pytest.mark.parametrize("value", ["0", "false", "no", "off"])
+def test_discover_boolean_spellings(monkeypatch, value: str) -> None:
+    monkeypatch.setenv("CST_DISCOVER", value)
+    assert Settings().discover is False
+
+
+def test_format_blank_is_unset_and_invalid_rejected(monkeypatch) -> None:
+    monkeypatch.setenv("CST_FORMAT", "   ")
+    assert Settings().format is None
+    monkeypatch.setenv("CST_FORMAT", "yaml")
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_help_environment_is_generated_from_settings() -> None:
+    from cst_studio_cli.cli.build import HELP_ENVIRONMENT
+
+    names = dict(HELP_ENVIRONMENT)
+    assert set(names) == {
+        "CST_FORMAT",
+        "CST_INSTALL_ROOT",
+        "CST_DISCOVER=0",
+        "CST_MATERIALS_LIBRARY",
+        "CST_HELP_ROOT",
+        "CST_DESIGN_ENVIRONMENT_EXE",
+    }
+    assert all(text for text in names.values())
