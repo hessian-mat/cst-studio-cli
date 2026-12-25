@@ -198,9 +198,7 @@ or the timeout expires. Solver configuration is also available per solver type:
 Read-only result queries work on a closed project. Tools that export through the live
 modeler (`result list fields`, `result clear`, `result export field/farfield/touchstone/voltage`,
 `result get 2d`) require the project to be open in CST; pass `--allow-interactive true` where
-the flag exists. `result export touchstone` defaults to `--renormalize false` because CST 2025
-rejects the renormalized export with `Touchstone export calculation failed`; a `limited`
-frequency range also needs `--num-samples > 0`.
+the flag exists.
 
 ```shell
 cst-cli result list runs --project-path D:/work/patch.cst
