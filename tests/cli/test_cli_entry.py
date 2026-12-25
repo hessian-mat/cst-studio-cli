@@ -66,6 +66,7 @@ def test_root_help_lists_environment_variables_legacy_style() -> None:
     assert out.index("Commands:") < out.index("Environment:") < out.index("Global options:")
     for name in (
         "CST_FORMAT",
+        "CST_PROJECT_PATH",
         "CST_INSTALL_ROOT",
         "CST_DISCOVER=0",
         "CST_MATERIALS_LIBRARY",

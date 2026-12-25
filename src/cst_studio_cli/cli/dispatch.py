@@ -8,7 +8,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ..engine.tools.registry import ToolContext, ToolDef
+from ..engine.tools.registry import ProjectInput, ToolContext, ToolDef
+from ..settings import default_project_path
 from . import params as params_mod
 from .errors import CliError, ErrorType
 from .output import failure, success
@@ -106,7 +107,14 @@ def _collect_args(tool_def: ToolDef, values: dict[str, Any]) -> dict[str, Any]:
         merged[name] = normalized
 
     known = set(tool_def.input_model.model_fields)
-    return {key: value for key, value in merged.items() if key in known}
+    collected = {key: value for key, value in merged.items() if key in known}
+    # Only tools that require project_path inherit the default; tools with an optional
+    # project_path (python, session status, material list/info) keep explicit opt-in.
+    if issubclass(tool_def.input_model, ProjectInput) and not collected.get("project_path"):
+        fallback = default_project_path()
+        if fallback:
+            collected["project_path"] = fallback
+    return collected
 
 
 def _validation_errors(exc: ValidationError) -> list[dict[str, str]]:

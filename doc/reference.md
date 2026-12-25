@@ -42,6 +42,7 @@ geometry-create-brick`).
 | Variable | Description |
 | --- | --- |
 | `CST_FORMAT` | Default output format: text, json or json-pretty. |
+| `CST_PROJECT_PATH` | Default .cst project when a required project_path argument is omitted. |
 | `CST_INSTALL_ROOT` | Pin the CST Studio Suite installation instead of discovering one. |
 | `CST_DISCOVER=0` | Skip scanning Program Files for a CST installation. |
 | `CST_MATERIALS_LIBRARY` | Override the materials library directory. |

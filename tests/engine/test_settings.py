@@ -84,6 +84,7 @@ def test_help_environment_is_generated_from_settings() -> None:
     names = dict(HELP_ENVIRONMENT)
     assert set(names) == {
         "CST_FORMAT",
+        "CST_PROJECT_PATH",
         "CST_INSTALL_ROOT",
         "CST_DISCOVER=0",
         "CST_MATERIALS_LIBRARY",
@@ -91,3 +92,24 @@ def test_help_environment_is_generated_from_settings() -> None:
         "CST_DESIGN_ENVIRONMENT_EXE",
     }
     assert all(text for text in names.values())
+
+
+def test_project_path_path_env_is_read_and_blank_is_unset(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("CST_PROJECT_PATH", str(tmp_path / "demo.cst"))
+    assert Settings().project_path == tmp_path / "demo.cst"
+    monkeypatch.setenv("CST_PROJECT_PATH", "   ")
+    assert Settings().project_path is None
+
+
+def test_default_project_path_helper(monkeypatch, tmp_path: Path) -> None:
+    from cst_studio_cli.settings import default_project_path
+
+    monkeypatch.delenv("CST_PROJECT_PATH", raising=False)
+    assert default_project_path() is None
+
+    monkeypatch.setenv("CST_PROJECT_PATH", str(tmp_path / "demo.cst"))
+    assert default_project_path() == str(tmp_path / "demo.cst")
+
+    # A malformed unrelated CST_* variable must not leak into unrelated tools.
+    monkeypatch.setenv("CST_DISCOVER", "maybe")
+    assert default_project_path() is None

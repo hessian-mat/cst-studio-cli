@@ -7,7 +7,8 @@ from typing import Any
 
 from pydantic import Field, ValidationError
 
-from .registry import ToolContext, ToolDef, ToolInput, get_tool, tool
+from ...settings import default_project_path
+from .registry import ProjectInput, ToolContext, ToolDef, ToolInput, get_tool, tool
 
 
 class BatchInput(ToolInput):
@@ -41,9 +42,7 @@ def _load_steps(path_text: str) -> tuple[Path, list[BatchStep]]:
     if isinstance(payload, list):
         payload = {"steps": payload}
     if not isinstance(payload, dict):
-        raise ValueError(
-            "batch file must be a JSON object with 'steps' or a JSON array of steps"
-        )
+        raise ValueError("batch file must be a JSON object with 'steps' or a JSON array of steps")
     return path, BatchJob.model_validate(payload).steps
 
 
@@ -64,8 +63,13 @@ def _plan_steps(steps: list[BatchStep]) -> list[tuple[ToolDef, ToolInput]]:
             raise ValueError(
                 f"{label}: unknown tool; run `cst-cli tool list` to list tools"
             ) from None
+        step_args = dict(step.args)
+        if issubclass(tool_def.input_model, ProjectInput) and not step_args.get("project_path"):
+            fallback = default_project_path()
+            if fallback:
+                step_args["project_path"] = fallback
         try:
-            args = tool_def.input_model.model_validate(step.args)
+            args = tool_def.input_model.model_validate(step_args)
         except ValidationError as exc:
             raise ValueError(f"{label}: {_validation_message(exc)}") from exc
         planned.append((tool_def, args))
@@ -151,9 +155,7 @@ def run_batch_file(path_text: str, *, verbose: bool = False) -> dict[str, Any]:
             "status": "error",
             "error": {
                 "type": "execution_failed",
-                "message": (
-                    f"step {index} of {len(planned)} ({command}) failed: {message}"
-                ),
+                "message": (f"step {index} of {len(planned)} ({command}) failed: {message}"),
                 "details": summary,
             },
         }

@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 OutputFormat = Literal["text", "json", "json-pretty"]
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     format: OutputFormat | None = Field(
         default=None,
         description="Default output format: text, json or json-pretty.",
+    )
+    project_path: Path | None = Field(
+        default=None,
+        description="Default .cst project when a required project_path argument is omitted.",
     )
     install_root: Path | None = Field(
         default=None,
@@ -42,7 +46,7 @@ class Settings(BaseSettings):
         description="Override the Design Environment executable path.",
     )
 
-    @field_validator("format", mode="before")
+    @field_validator("format", "project_path", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         if isinstance(value, str):
@@ -51,4 +55,12 @@ class Settings(BaseSettings):
         return value
 
 
-__all__ = ["OutputFormat", "Settings"]
+def default_project_path() -> str | None:
+    try:
+        project_path = Settings().project_path
+    except ValidationError:
+        return None
+    return str(project_path) if project_path is not None else None
+
+
+__all__ = ["OutputFormat", "Settings", "default_project_path"]

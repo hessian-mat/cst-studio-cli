@@ -157,6 +157,7 @@ by tools that do not emit VBA (for example `docs search`).
 | Variable | Effect |
 | --- | --- |
 | `CST_FORMAT` | Default output format: `text`, `json`, `json-pretty` |
+| `CST_PROJECT_PATH` | Default `project_path` for tools that require it, when the argument is omitted |
 | `CST_INSTALL_ROOT` | Pin the CST Studio Suite installation root instead of discovery |
 | `CST_DISCOVER=0` | Skip scanning Program Files / mounted drives for CST installations |
 | `CST_MATERIALS_LIBRARY` | Override the materials library directory |
@@ -166,7 +167,15 @@ by tools that do not emit VBA (for example `docs search`).
 All `CST_*` variables are read through one pydantic-settings model in
 `src/cst_studio_cli/settings.py`: case-insensitive, empty values ignored, unknown variables
 ignored. `CST_DISCOVER` accepts standard boolean spellings (`0`, `false`, `no`, `off`);
-`CST_FORMAT` treats whitespace-only values as unset.
+`CST_FORMAT` and `CST_PROJECT_PATH` treat whitespace-only values as unset.
+
+`CST_PROJECT_PATH` fills `project_path` for tools that require it, where no explicit value
+was given by a flag or `--args-*`; the resolved value appears in `--dry-run` output. It also
+fills `batch` steps that omit `project_path`. Because `project create` takes `project_path`
+too, a bare `cst-cli project create --project-type mws` creates the project at that path
+when the variable is set. Tools whose `project_path` is optional (`python`, `session status`,
+`material list`, `material info`) are not filled and keep explicit opt-in. Relative paths
+resolve against the current directory, exactly like `--project-path`.
 
 ## Discovering commands
 
