@@ -251,18 +251,43 @@ cst-cli batch --file-path D:/work/steps.json --json
 
 Every batch that targets an existing project first archives it under
 `<project_dir>/backups/<project_name>/` with label `pre-batch`; the archive path is in
-`data.backups`. Restore it after a bad run:
+`data.backups`. Restore it after a bad run (see [Project backup](#project-backup)):
 
 ```shell
 cst-cli project backup restore --project-path D:/work/patch.cst \
   --backup-path D:/work/backups/patch/<stamp>-pre-batch.zip --force
 ```
 
-Take a manual checkpoint with `cst-cli project backup create --project-path ... --label ...`
-(see [cli.md](cli.md#project-backup) for what is archived). Pass `--no-backup` to skip the
-automatic pre-batch backup.
+Pass `--no-backup` to skip the automatic pre-batch backup.
 
 See [cli.md](cli.md#batch-files) for the response shape and failure semantics.
+
+## Project backup
+
+Take a manual checkpoint before a risky edit, or roll back to an archive:
+
+```shell
+cst-cli project backup create --project-path D:/work/patch.cst --label before-layout
+cst-cli project backup restore --project-path D:/work/patch.cst \
+  --backup-path D:/work/backups/patch/<stamp>-before-layout.zip --force
+cst-cli project backup restore --backup-path D:/work/backups/patch/<stamp>-pre-batch.zip \
+  --project-path D:/work/restored.cst
+```
+
+`project backup create` archives a project as
+`<project_dir>/backups/<project_name>/<UTC-timestamp>[-<label>].zip` (override the root
+with `--backup-dir`). The zip holds the `.cst` file, the companion directory and a
+`manifest.json` (source path, timestamp, label, file and byte counts, excluded paths,
+`.cst` SHA-256). Lock files (`*.lok`) are always skipped, and the top-level `Result`
+companion directory is skipped unless `--include-results` is passed. When lock files are
+present the open project is saved in place before copying (`saved_before_copy: true`).
+`--label` (1-40 letters, digits, `.`, `_` or `-`) tags the archive name.
+
+`project backup restore --backup-path <zip> --project-path <target.cst>` extracts an
+archive to a project path. The target must not be open (no `*.lok` files) and must not
+already exist unless `--force` is passed; restoring to a new path never needs `--force`.
+`--dry-run` on either command validates the archive/target and reports the plan without
+writing anything.
 
 ## Scripting with the `python` tool
 

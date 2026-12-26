@@ -31,3 +31,6 @@ vscode/*
 !.vscode/extensions.json
 .idea/
 .mcp.json
+
+# Codacy
+.codacy/

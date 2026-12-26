@@ -149,7 +149,7 @@ process. The file is either a JSON array of steps or `{"steps": [...]}`:
   Steps that succeeded before the failure keep their `data` in the summary; `backups`
   is kept too so a failed batch can be rolled back by restoring the archive.
 - **Pre-batch backup** — before the first step runs, every existing `.cst` project
-  targeted by the steps is archived (see [Project backup](#project-backup)). Records are
+  targeted by the steps is archived (see [Project backup](workflows.md#project-backup)). Records are
   reported under `backups` in the summary, with `backup_path`, `saved_before_copy` and the
   archive stats. A project open in CST (`*.lok` files present) is saved in place first.
   If a backup cannot be created the batch fails before running any step; the error hints
@@ -157,23 +157,6 @@ process. The file is either a JSON array of steps or `{"steps": [...]}`:
 - `--no-backup` skips the automatic pre-batch backups.
 - `--dry-run` validates the whole file without running any handler; its plan lists the
   would-be backups under `backups` and writes no archive.
-
-## Project backup
-
-`project backup create` archives a project as
-`<project_dir>/backups/<project_name>/<UTC-timestamp>[-<label>].zip` (override the root
-with `--backup-dir`). The zip holds the `.cst` file, the companion directory and a
-`manifest.json` (source path, timestamp, label, file and byte counts, excluded paths,
-`.cst` SHA-256). Lock files (`*.lok`) are always skipped, and the top-level `Result`
-companion directory is skipped unless `--include-results` is passed. When lock files are
-present the open project is saved in place before copying (`saved_before_copy: true`).
-`--label` (1-40 letters, digits, `.`, `_` or `-`) tags the archive name.
-
-`project backup restore --backup-path <zip> --project-path <target.cst>` extracts an
-archive to a project path. The target must not be open (no `*.lok` files) and must not
-already exist unless `--force` is passed; restoring to a new path never needs `--force`.
-`--dry-run` on either command validates the archive/target and reports the plan without
-writing anything.
 
 ## Verbose mode
 
