@@ -35,7 +35,7 @@ def test_env_dialogs_tools(monkeypatch) -> None:
 
     def fake_start(poll_interval):
         seen["poll"] = poll_interval
-        return {"started": True, "pid": 123, "log_path": "/tmp/log"}
+        return {"started": True, "pid": 123, "log_path": "watcher.log"}
 
     monkeypatch.setattr(dialogs_core, "start_watcher", fake_start)
     result = run_tool("env dialogs watch", {"poll_interval_seconds": 0.25})

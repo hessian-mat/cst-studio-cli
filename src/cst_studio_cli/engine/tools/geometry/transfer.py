@@ -50,7 +50,10 @@ def export_cad_block(
 ) -> str:
     builder = VBABuilder(_EXPORT_OBJECTS[fmt]).call("Reset").set("FileName", file_path)
     if fmt == "stl":
-        assert component is not None and ":" in component
+        if component is None or ":" not in component:
+            raise ValueError(
+                "STL export writes a single solid: set component to 'component:solid'"
+            )
         comp, solid = component.split(":", 1)
         builder.set("Name", solid).set("Component", comp).call("Write")
         return builder.build()

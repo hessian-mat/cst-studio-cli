@@ -67,23 +67,23 @@ def consume_format(argv: Sequence[str]) -> tuple[str, list[str]]:
     rest: list[str] = []
     index = 0
     while index < len(argv):
-        token = argv[index]
-        if token == "--json":
+        arg = argv[index]
+        if arg == "--json":
             json_flag = True
             index += 1
             continue
-        if token in ("-f", "--format"):
+        if arg in ("-f", "--format"):
             value = argv[index + 1] if index + 1 < len(argv) else None
             if value not in FORMATS:
                 raise CliError(
                     ErrorType.CST_INVALID_ARGUMENT,
-                    f"{token} requires one of: {', '.join(FORMATS)}",
+                    f"{arg} requires one of: {', '.join(FORMATS)}",
                 )
             fmt = value
             index += 2
             continue
-        if token.startswith("--format="):
-            value = token.split("=", 1)[1]
+        if arg.startswith("--format="):
+            value = arg.split("=", 1)[1]
             if value not in FORMATS:
                 raise CliError(
                     ErrorType.CST_INVALID_ARGUMENT,
@@ -92,8 +92,8 @@ def consume_format(argv: Sequence[str]) -> tuple[str, list[str]]:
             fmt = value
             index += 1
             continue
-        if token.startswith("-f") and not token.startswith("--") and len(token) > 2:
-            value = token[2:]
+        if arg.startswith("-f") and not arg.startswith("--") and len(arg) > 2:
+            value = arg[2:]
             if value not in FORMATS:
                 raise CliError(
                     ErrorType.CST_INVALID_ARGUMENT,
@@ -102,7 +102,7 @@ def consume_format(argv: Sequence[str]) -> tuple[str, list[str]]:
             fmt = value
             index += 1
             continue
-        rest.append(token)
+        rest.append(arg)
         index += 1
     if json_flag:
         chosen = "json"

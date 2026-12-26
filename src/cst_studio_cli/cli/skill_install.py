@@ -270,7 +270,7 @@ def _is_detected(target: Target, scope: str, root: Path) -> bool:
     return any(path.exists() for path in paths)
 
 
-def _placement(target: Target, scope: str, root: Path) -> tuple[Path, Path | None] | None:
+def _placement(target: Target, scope: str, root: Path) -> tuple[Path, Path] | None:
     if scope == "user":
         if target.kind != "skill-dir" or not target.user:
             return None
@@ -446,11 +446,10 @@ def _rules_state(path: Path, target: Target, shared: Path, root: Path) -> str:
 
 
 def _placement_state(
-    target: Target, destination: Path, shared: Path | None, root: Path
+    target: Target, destination: Path, shared: Path, root: Path
 ) -> str:
     if target.kind == "skill-dir":
         return _skill_dir_state(destination)
-    assert shared is not None
     if target.kind == "rules-file":
         return _rules_state(destination, target, shared, root)
     return _instructions_state(destination, shared, root)
@@ -458,7 +457,7 @@ def _placement_state(
 
 def _iter_selected(
     explicit: list[str] | None, scope: str, root: Path
-) -> Iterable[tuple[Target, str, tuple[Path, Path | None] | None]]:
+) -> Iterable[tuple[Target, str, tuple[Path, Path] | None]]:
     names = explicit if explicit is not None else [t.name for t in TARGETS]
     scopes = ("user", "project") if scope == "auto" else (scope,)
     for name in names:
@@ -637,7 +636,6 @@ def _finish_install(
                 performed[key] = (status, detail)
             results.append(_result(target, current_scope, status, destination, detail))
         elif target.kind == "rules-file":
-            assert shared is not None
             status, detail = _install_rules_file(
                 target, destination, shared, root, force
             )
@@ -645,7 +643,6 @@ def _finish_install(
                 _result(target, current_scope, status, destination, detail, shared=shared)
             )
         else:
-            assert shared is not None
             status, detail = _install_instructions_file(destination, shared, root, force)
             results.append(
                 _result(target, current_scope, status, destination, detail, shared=shared)
@@ -728,7 +725,6 @@ def uninstall_skill(
             performed[key] = (status, detail)
             results.append(_result(target, current_scope, status, destination, detail))
         elif target.kind == "rules-file":
-            assert shared is not None
             state = _rules_state(destination, target, shared, root_path)
             if state == "absent":
                 status, detail = "absent", f"nothing installed at {destination}"
@@ -840,7 +836,7 @@ def skill_paths(
                 "path": str(destination),
                 "exists": destination.exists(),
             }
-            if shared is not None and shared != destination:
+            if shared != destination:
                 entry["skill_dir"] = str(shared)
             locations.append(entry)
     return {

@@ -373,15 +373,15 @@ def _skill_targets(kwargs: dict[str, Any]) -> list[str] | None:
     return raw or None
 
 
-def _skills_root(raw: str | None) -> tuple[Path | None, dict[str, Any] | None]:
+def _skills_root(raw: str | None) -> Path | dict[str, Any]:
     root = Path(raw) if raw else Path.cwd()
     if raw is not None and not root.is_dir():
-        return None, failure(
+        return failure(
             ErrorType.CST_FILE_NOT_FOUND,
             f"root directory does not exist: {root}",
             hint="pass an existing directory to --root",
         )
-    return root, None
+    return root
 
 
 def _skills_data(
@@ -464,10 +464,9 @@ def _make_skills_install_command(name: str, *, update: bool) -> CliCommand:
     options.extend(_global_options())
 
     def callback(**kwargs: Any) -> dict[str, Any]:
-        root, error = _skills_root(kwargs.get("skill_root"))
-        if error is not None:
-            return error
-        assert root is not None
+        root = _skills_root(kwargs.get("skill_root"))
+        if not isinstance(root, Path):
+            return root
         scope = kwargs.get("skill_scope") or "user"
         try:
             if update:
@@ -516,10 +515,9 @@ def _make_skills_status_command() -> CliCommand:
     group = OptionGroup("Parameters")
 
     def callback(**kwargs: Any) -> dict[str, Any]:
-        root, error = _skills_root(kwargs.get("skill_root"))
-        if error is not None:
-            return error
-        assert root is not None
+        root = _skills_root(kwargs.get("skill_root"))
+        if not isinstance(root, Path):
+            return root
         return _skills_status_run(
             _skill_targets(kwargs),
             kwargs.get("skill_scope") or "auto",
@@ -551,10 +549,9 @@ def _make_skills_uninstall_command() -> CliCommand:
     group = OptionGroup("Parameters")
 
     def callback(**kwargs: Any) -> dict[str, Any]:
-        root, error = _skills_root(kwargs.get("skill_root"))
-        if error is not None:
-            return error
-        assert root is not None
+        root = _skills_root(kwargs.get("skill_root"))
+        if not isinstance(root, Path):
+            return root
         scope = kwargs.get("skill_scope") or "user"
         try:
             results = skills_mod.uninstall_skill(
@@ -605,10 +602,9 @@ def _make_skills_path_command() -> CliCommand:
     group = OptionGroup("Parameters")
 
     def callback(**kwargs: Any) -> dict[str, Any]:
-        root, error = _skills_root(kwargs.get("skill_root"))
-        if error is not None:
-            return error
-        assert root is not None
+        root = _skills_root(kwargs.get("skill_root"))
+        if not isinstance(root, Path):
+            return root
         try:
             data = skills_mod.skill_paths(
                 _skill_targets(kwargs),

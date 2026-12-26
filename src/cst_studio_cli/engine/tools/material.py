@@ -696,12 +696,14 @@ def _is_builtin_material(name: str, material_type: str) -> bool:
 )
 def material_list(args: MaterialListInput, ctx: ToolContext) -> dict[str, Any]:
     if args.source == "project":
-        assert args.project_path is not None
+        project_path = args.project_path
+        if project_path is None:
+            raise ValueError("project_path is required when source='project'")
         with_properties = args.detail != "names"
         entries, warnings = _query_project_materials(
-            ctx, args.project_path, with_properties=with_properties
+            ctx, project_path, with_properties=with_properties
         )
-        history = _load_project_material_history(args.project_path) if with_properties else {}
+        history = _load_project_material_history(project_path) if with_properties else {}
         materials: list[dict[str, Any]] = []
         for entry in entries:
             item: dict[str, Any] = {
@@ -727,7 +729,7 @@ def material_list(args: MaterialListInput, ctx: ToolContext) -> dict[str, Any]:
             materials.append(item)
         data: dict[str, Any] = {
             "source": "project",
-            "project_path": args.project_path,
+            "project_path": project_path,
             "detail": args.detail,
             "count": len(materials),
             "materials": materials,
@@ -778,9 +780,11 @@ def material_info(args: MaterialInfoInput, ctx: ToolContext) -> dict[str, Any]:
         args.source is None and bool(args.project_path)
     )
     if use_project:
-        assert args.project_path is not None
+        project_path = args.project_path
+        if project_path is None:
+            raise ValueError("project_path is required when source='project'")
         entries, warnings = _query_project_materials(
-            ctx, args.project_path, with_properties=True
+            ctx, project_path, with_properties=True
         )
         target = next(
             (entry for entry in entries if entry["name"].casefold() == args.name.casefold()),
@@ -791,7 +795,7 @@ def material_info(args: MaterialInfoInput, ctx: ToolContext) -> dict[str, Any]:
             raise ValueError(
                 f"Material '{args.name}' not found in project; available: {available}"
             )
-        history = _load_project_material_history(args.project_path)
+        history = _load_project_material_history(project_path)
         history_params = _find_history_parameters(history, target["name"])
         properties: dict[str, Any] = {}
         if history_params is not None:

@@ -80,7 +80,9 @@ def _help_files(root: Path) -> list[Path]:
 
 
 def _help_signature(root: Path, files: list[Path]) -> str:
-    digest = hashlib.sha1(f"{_HELP_INDEX_VERSION}|{root}".encode("utf-8"))
+    digest = hashlib.sha1(
+        f"{_HELP_INDEX_VERSION}|{root}".encode("utf-8"), usedforsecurity=False
+    )
     for path in files:
         try:
             stat = path.stat()
