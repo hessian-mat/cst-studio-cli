@@ -201,7 +201,8 @@ def test_batch_dry_run_plans_steps_without_running_any(tmp_path: Path) -> None:
     assert payload["status"] == "success"
     data = payload["data"]
     assert data["dry_run"] is True
-    assert data["args"] == {"file_path": str(Path(path).resolve())}
+    assert data["args"] == {"file_path": str(Path(path).resolve()), "no_backup": False}
+    assert data["backups"] == []
     assert data["total"] == 2
     steps = data["steps"]
     assert [step["step"] for step in steps] == [1, 2]
@@ -241,3 +242,134 @@ def test_batch_text_output_stays_single_document(tmp_path: Path) -> None:
     assert out == ""
     assert "error: execution_failed" in err
     assert "nope" in err
+
+
+def _batch_project(tmp_path: Path, name: str = "patch") -> Path:
+    root = tmp_path / "projdir"
+    root.mkdir(parents=True, exist_ok=True)
+    project = root / f"{name}.cst"
+    project.write_bytes(b"CST-BYTES")
+    companion = root / name
+    (companion / "Model").mkdir(parents=True)
+    (companion / "Model" / "m.bin").write_bytes(b"model")
+    (companion / "Result").mkdir()
+    (companion / "Result" / "r.dat").write_bytes(b"results")
+    return project
+
+
+def test_batch_backs_up_target_projects_before_running(tmp_path: Path) -> None:
+    project = _batch_project(tmp_path)
+    other = _batch_project(tmp_path, name="other")
+    path = _write(
+        tmp_path,
+        {
+            "steps": [
+                {"tool": "project wait-unlocked", "args": {"project_path": str(project)}},
+                {"tool": "project wait-unlocked", "args": {"project_path": str(project)}},
+                {"tool": "python", "args": {"code": "result = 7"}},
+                {"tool": "project wait-unlocked", "args": {"project_path": str(other)}},
+                {"tool": "python", "args": {"code": "result = 8"}},
+            ]
+        },
+    )
+    code, payload, err = run_json(["batch", "--file-path", path])
+    assert code == 0
+    assert err == ""
+    data = payload["data"]
+    assert data["succeeded"] == 5
+    backups = data["backups"]
+    assert [item["project_path"] for item in backups] == [str(project), str(other)]
+    for item in backups:
+        archive = Path(item["backup_path"])
+        assert archive.is_file()
+        assert item["label"] == "pre-batch"
+        assert item["saved_before_copy"] is False
+        source = Path(item["project_path"])
+        assert archive.parent == source.parent / "backups" / source.stem
+
+
+def test_batch_no_backup_flag_skips_backups(tmp_path: Path) -> None:
+    project = _batch_project(tmp_path)
+    path = _write(
+        tmp_path,
+        {"steps": [{"tool": "project wait-unlocked", "args": {"project_path": str(project)}}]},
+    )
+    code, payload, _ = run_json(["batch", "--file-path", path, "--no-backup"])
+    assert code == 0
+    assert payload["data"]["backups"] == []
+    assert not (tmp_path / "projdir" / "backups").exists()
+
+
+def test_batch_dry_run_plans_backups_without_writing(tmp_path: Path) -> None:
+    project = _batch_project(tmp_path)
+    path = _write(
+        tmp_path,
+        {"steps": [{"tool": "project wait-unlocked", "args": {"project_path": str(project)}}]},
+    )
+    code, payload, _ = run_json(["batch", "--file-path", path, "--dry-run"])
+    assert code == 0
+    data = payload["data"]
+    assert data["total"] == 1
+    assert len(data["backups"]) == 1
+    plan = data["backups"][0]
+    assert plan["project_path"] == str(project)
+    assert plan["label"] == "pre-batch"
+    assert plan["files"] == 2
+    assert plan["excluded"] == ["Result"]
+    assert not (tmp_path / "projdir" / "backups").exists()
+
+    code, payload, _ = run_json(
+        ["batch", "--file-path", path, "--dry-run", "--no-backup"]
+    )
+    assert code == 0
+    assert payload["data"]["backups"] == []
+
+
+def test_batch_failed_step_report_keeps_backup_path(tmp_path: Path) -> None:
+    project = _batch_project(tmp_path)
+    path = _write(
+        tmp_path,
+        {
+            "steps": [
+                {"tool": "project wait-unlocked", "args": {"project_path": str(project)}},
+                {"tool": "python", "args": {"code": "raise ValueError('boom')"}},
+            ]
+        },
+    )
+    code, payload, _ = run_json(["batch", "--file-path", path])
+    assert code == 1
+    details = payload["error"]["details"]
+    assert len(details["backups"]) == 1
+    assert Path(details["backups"][0]["backup_path"]).is_file()
+
+
+def test_batch_backup_failure_blocks_steps_and_hints_no_backup(tmp_path: Path) -> None:
+    project = _batch_project(tmp_path)
+    blocker = tmp_path / "projdir" / "backups"
+    blocker.write_text("not a directory", encoding="utf-8")
+    marker = tmp_path / "ran.txt"
+    path = _write(
+        tmp_path,
+        {
+            "steps": [
+                {"tool": "project wait-unlocked", "args": {"project_path": str(project)}},
+                {
+                    "tool": "python",
+                    "args": {"code": f"result = open({marker.as_posix()!r}, 'w').write('x')"},
+                },
+            ]
+        },
+    )
+    code, payload, _ = run_json(["batch", "--file-path", path])
+    assert code == 1
+    error = payload["error"]
+    assert error["type"] == "execution_failed"
+    assert "pre-batch backup failed" in error["message"]
+    assert "--no-backup" in error["hint"]
+    assert error["details"]["project_path"] == str(project)
+    assert not marker.exists()
+
+    # Same batch succeeds when backups are disabled.
+    code, payload, _ = run_json(["batch", "--file-path", path, "--no-backup"])
+    assert code == 0
+    assert marker.exists()

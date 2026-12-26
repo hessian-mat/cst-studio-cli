@@ -323,3 +323,68 @@ def test_project_create_open_list_verify_wait(tmp_path: Path) -> None:
     )
     assert result["locked"] is False
     assert result["project_path"] == expected
+
+
+def _fake_project_tree(root: Path, name: str = "demo") -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    project_path = root / f"{name}.cst"
+    project_path.write_bytes(b"cst-bytes")
+    companion = root / name
+    (companion / "Model").mkdir(parents=True)
+    (companion / "Model" / "prj.bin").write_bytes(b"model")
+    return project_path
+
+
+def test_project_backup_create_saves_open_project_then_archives(tmp_path: Path) -> None:
+    project_path = _fake_project_tree(tmp_path / "work")
+    companion = tmp_path / "work" / "demo"
+    (companion / "Model" / "session.lok").write_text("lock", encoding="utf-8")
+    project = ToolProject(path=cst_core.abs_project_path(str(project_path)))
+
+    result, _ = run_tool(
+        "project backup create",
+        {"project_path": str(project_path), "label": "manual"},
+        project=project,
+    )
+    assert project.saved == [None]
+    assert result["saved_before_copy"] is True
+    assert result["label"] == "manual"
+    assert result["excluded"] == ["Model/session.lok"]
+    assert Path(result["backup_path"]).is_file()
+
+    (companion / "Model" / "session.lok").unlink()
+    offline, _ = run_tool("project backup create", {"project_path": str(project_path)})
+    assert offline["saved_before_copy"] is False
+    assert Path(offline["backup_path"]).is_file()
+    assert offline["backup_path"] != result["backup_path"]
+
+    with pytest.raises(ValidationError):
+        run_tool("project backup create", {"project_path": str(project_path), "label": "bad label!"})
+
+
+def test_project_backup_restore_round_trip(tmp_path: Path) -> None:
+    project_path = _fake_project_tree(tmp_path / "work")
+    created, _ = run_tool("project backup create", {"project_path": str(project_path)})
+
+    target = tmp_path / "restore" / "demo_copy.cst"
+    restored, _ = run_tool(
+        "project backup restore",
+        {"project_path": str(target), "backup_path": created["backup_path"]},
+    )
+    assert restored["project_path"] == str(target)
+    assert restored["overwritten"] is False
+    assert target.read_bytes() == b"cst-bytes"
+    assert (
+        tmp_path / "restore" / "demo_copy" / "Model" / "prj.bin"
+    ).read_bytes() == b"model"
+
+    with pytest.raises(ValueError, match="--force"):
+        run_tool(
+            "project backup restore",
+            {"project_path": str(target), "backup_path": created["backup_path"]},
+        )
+    forced, _ = run_tool(
+        "project backup restore",
+        {"project_path": str(target), "backup_path": created["backup_path"], "force": True},
+    )
+    assert forced["overwritten"] is True

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
+from ..core import backup as backup_core
 from ..core import capture as capture_core
 from ..core import cst as cst_core
 from ..vba import VBABuilder, vba_bool, vba_dimension, vba_escape
@@ -40,6 +41,37 @@ class ProjectCloseInput(ProjectInput):
 class ProjectSaveInput(ProjectInput):
     output: str | None = Field(
         default=None, description="Optional save-as path; omit to save in place."
+    )
+
+
+BackupLabel = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+    ),
+]
+
+
+class ProjectBackupCreateInput(ProjectInput):
+    label: BackupLabel | None = Field(
+        default=None,
+        description="Optional label appended to the archive name (1-40 letters, digits, '.', '_' or '-').",
+    )
+    include_results: bool = Field(
+        default=False,
+        description="Include the companion Result directory instead of skipping it.",
+    )
+    backup_dir: str | None = Field(
+        default=None,
+        description="Backup root directory (default: <project_dir>/backups/<project_name>/).",
+    )
+
+
+class ProjectBackupRestoreInput(ProjectInput):
+    backup_path: str = Field(min_length=1, description="Path to the backup .zip archive.")
+    force: bool = Field(
+        default=False, description="Overwrite an existing target project (.cst and companion directory)."
     )
 
 
@@ -199,6 +231,58 @@ def project_close(args: ProjectCloseInput, ctx: ToolContext) -> dict[str, Any]:
 def project_save(args: ProjectSaveInput, ctx: ToolContext) -> dict[str, Any]:
     project = _resolve_project(args, ctx)
     return cst_core.save_project(project, args.project_path, args.output)
+
+
+def _save_if_open(ctx: ToolContext, project_path: str) -> bool:
+    locks = cst_core.find_lock_files(project_path)
+    if not locks:
+        return False
+    project = ctx.require_project(project_path)
+    cst_core.save_project(project, project_path)
+    return True
+
+
+@tool(
+    path=("project", "backup", "create"),
+    description=(
+        "Create a timestamped zip backup of a project (.cst file plus companion directory)."
+    ),
+    dry_run=lambda args: backup_core.plan_backup(
+        args.project_path,
+        backup_dir=args.backup_dir,
+        label=args.label,
+        include_results=args.include_results,
+    ),
+)
+def project_backup_create(
+    args: ProjectBackupCreateInput, ctx: ToolContext
+) -> dict[str, Any]:
+    saved = _save_if_open(ctx, args.project_path)
+    result = backup_core.create_backup(
+        args.project_path,
+        backup_dir=args.backup_dir,
+        label=args.label,
+        include_results=args.include_results,
+    )
+    result["saved_before_copy"] = saved
+    return result
+
+
+@tool(
+    path=("project", "backup", "restore"),
+    description=(
+        "Restore a .cst project from a backup archive; an existing target requires --force."
+    ),
+    dry_run=lambda args: backup_core.plan_restore(
+        args.backup_path, args.project_path, force=args.force
+    ),
+)
+def project_backup_restore(
+    args: ProjectBackupRestoreInput, ctx: ToolContext
+) -> dict[str, Any]:
+    return backup_core.restore_backup(
+        args.backup_path, args.project_path, force=args.force
+    )
 
 
 @tool(
@@ -363,6 +447,9 @@ def project_capture_view(
 
 
 __all__ = [
+    "BackupLabel",
+    "ProjectBackupCreateInput",
+    "ProjectBackupRestoreInput",
     "ProjectBoundingBoxInput",
     "ProjectCaptureViewInput",
     "ProjectCloseInput",
@@ -378,6 +465,8 @@ __all__ = [
     "ProjectUnitsInput",
     "ProjectVerifyInput",
     "ProjectWaitUnlockedInput",
+    "project_backup_create",
+    "project_backup_restore",
     "project_bounding_box",
     "project_capture_view",
     "project_close",

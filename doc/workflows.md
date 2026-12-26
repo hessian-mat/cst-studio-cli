@@ -249,6 +249,19 @@ cst-cli batch --file-path D:/work/steps.json --dry-run
 cst-cli batch --file-path D:/work/steps.json --json
 ```
 
+Every batch that targets an existing project first archives it under
+`<project_dir>/backups/<project_name>/` with label `pre-batch`; the archive path is in
+`data.backups`. Restore it after a bad run:
+
+```shell
+cst-cli project backup restore --project-path D:/work/patch.cst \
+  --backup-path D:/work/backups/patch/<stamp>-pre-batch.zip --force
+```
+
+Take a manual checkpoint with `cst-cli project backup create --project-path ... --label ...`
+(see [cli.md](cli.md#project-backup) for what is archived). Pass `--no-backup` to skip the
+automatic pre-batch backup.
+
 See [cli.md](cli.md#batch-files) for the response shape and failure semantics.
 
 ## Scripting with the `python` tool

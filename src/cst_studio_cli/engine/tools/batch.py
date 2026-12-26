@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -8,11 +9,17 @@ from typing import Any
 from pydantic import Field, ValidationError
 
 from ...settings import default_project_path
+from ..core import backup as backup_core
+from ..core import cst as cst_core
 from .registry import ProjectInput, ToolContext, ToolDef, ToolInput, get_tool, tool
 
 
 class BatchInput(ToolInput):
     file_path: str = Field(min_length=1, description="Path to the UTF-8 JSON batch file.")
+    no_backup: bool = Field(
+        default=False,
+        description="Skip the automatic pre-batch backup of every existing project the steps target.",
+    )
 
 
 class BatchStep(ToolInput):
@@ -97,9 +104,93 @@ def _step_error(exc: Exception) -> dict[str, Any]:
     }
 
 
-def run_batch_file(path_text: str, *, verbose: bool = False) -> dict[str, Any]:
+def planned_project_paths(planned: list[tuple[ToolDef, ToolInput]]) -> list[str]:
+    paths: list[str] = []
+    seen: set[str] = set()
+    for _tool_def, args in planned:
+        project_path = getattr(args, "project_path", None)
+        if not isinstance(project_path, str) or not project_path:
+            continue
+        absolute = cst_core.abs_project_path(project_path)
+        key = os.path.normcase(absolute)
+        if key in seen:
+            continue
+        seen.add(key)
+        paths.append(absolute)
+    return paths
+
+
+class _BackupFailed(Exception):
+    def __init__(self, project_path: str, cause: Exception) -> None:
+        super().__init__(str(cause))
+        self.project_path = project_path
+        self.cause = cause
+
+
+def _backup_project(
+    project_path: str, context: ToolContext | None
+) -> dict[str, Any]:
+    locks = cst_core.find_lock_files(project_path)
+    saved = False
+    if locks:
+        if context is None:
+            names = ", ".join(lock.as_posix() for lock in locks)
+            raise RuntimeError(
+                f"project is open (lock files: {names}); close it before backing up"
+            )
+        project = context.require_project(project_path)
+        cst_core.save_project(project, project_path)
+        saved = True
+    record = backup_core.create_backup(project_path, label="pre-batch")
+    record["saved_before_copy"] = saved
+    return record
+
+
+def create_pre_batch_backups(
+    planned: list[tuple[ToolDef, ToolInput]],
+    context: ToolContext | None = None,
+) -> list[dict[str, Any]]:
+    backups: list[dict[str, Any]] = []
+    for project_path in planned_project_paths(planned):
+        if not Path(project_path).is_file():
+            continue
+        try:
+            backups.append(_backup_project(project_path, context))
+        except Exception as exc:  # noqa: BLE001 - reported in the batch error envelope
+            raise _BackupFailed(project_path, exc) from exc
+    return backups
+
+
+def _backup_failure_envelope(failure: _BackupFailed) -> dict[str, Any]:
+    error = _step_error(failure.cause)
+    return {
+        "status": "error",
+        "error": {
+            "type": error["type"],
+            "message": (
+                f"pre-batch backup failed for {failure.project_path}: {error['message']}"
+            ),
+            "details": {"project_path": failure.project_path},
+            "hint": "pass --no-backup to run the batch without a backup",
+        },
+    }
+
+
+def run_batch_file(
+    path_text: str,
+    *,
+    verbose: bool = False,
+    no_backup: bool = False,
+    context: ToolContext | None = None,
+) -> dict[str, Any]:
     path, steps = _load_steps(path_text)
     planned = _plan_steps(steps)
+    backups: list[dict[str, Any]] = []
+    if not no_backup:
+        try:
+            backups = create_pre_batch_backups(planned, context)
+        except _BackupFailed as failure:
+            return _backup_failure_envelope(failure)
     started = time.monotonic()
     records: list[dict[str, Any]] = []
     succeeded = 0
@@ -147,6 +238,7 @@ def run_batch_file(path_text: str, *, verbose: bool = False) -> dict[str, Any]:
         "succeeded": succeeded,
         "failed": failed,
         "elapsed_seconds": round(time.monotonic() - started, 3),
+        "backups": backups,
         "steps": records,
     }
     if failure is not None:
@@ -162,12 +254,20 @@ def run_batch_file(path_text: str, *, verbose: bool = False) -> dict[str, Any]:
     return summary
 
 
-def plan_batch_file(path_text: str) -> dict[str, Any]:
+def plan_batch_file(path_text: str, *, no_backup: bool = False) -> dict[str, Any]:
     path, steps = _load_steps(path_text)
     planned = _plan_steps(steps)
+    backups: list[dict[str, Any]] = []
+    if not no_backup:
+        for project_path in planned_project_paths(planned):
+            if Path(project_path).is_file():
+                backups.append(
+                    backup_core.plan_backup(project_path, label="pre-batch")
+                )
     return {
         "file": str(path),
         "total": len(planned),
+        "backups": backups,
         "steps": [
             {
                 "step": index,
@@ -183,10 +283,15 @@ def plan_batch_file(path_text: str) -> dict[str, Any]:
 @tool(
     path=("batch",),
     description="Run the tool calls listed in a JSON batch file sequentially and report each step.",
-    dry_run=lambda args: plan_batch_file(args.file_path),
+    dry_run=lambda args: plan_batch_file(args.file_path, no_backup=args.no_backup),
 )
 def batch_run(args: BatchInput, ctx: ToolContext) -> dict[str, Any]:
-    return run_batch_file(args.file_path, verbose=ctx.verbose)
+    return run_batch_file(
+        args.file_path,
+        verbose=ctx.verbose,
+        no_backup=args.no_backup,
+        context=ctx,
+    )
 
 
 __all__ = [

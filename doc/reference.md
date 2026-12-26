@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 149 commands across 20 groups. Every command accepts the
+`cst-cli` exposes 151 commands across 20 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -27,7 +27,7 @@ geometry-create-brick`).
 | [`monitor`](#monitor) | 6 | Field, far-field and probe monitors. |
 | [`parameter`](#parameter) | 5 | CST parameter reads and writes. |
 | [`port`](#port) | 8 | Waveguide, discrete, lumped and Floquet ports. |
-| [`project`](#project) | 15 | Project lifecycle and project-level settings. |
+| [`project`](#project) | 17 | Project lifecycle and project-level settings. |
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
 | [`result`](#result) | 14 | Result tree listing, 0D/1D reads and result exports. |
 | [`session`](#session) | 3 | Attach to, detach from and inspect a CST session. |
@@ -64,6 +64,7 @@ Run the tool calls listed in a JSON batch file sequentially and report each step
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--file-path` | str | required | Path to the UTF-8 JSON batch file. |
+| `--no-backup` | bool | false | Skip the automatic pre-batch backup of every existing project the steps target. |
 
 Supports `--dry-run` planning.
 
@@ -1316,6 +1317,8 @@ Project lifecycle and project-level settings.
 
 | Command | Description |
 | --- | --- |
+| `project backup create` | Create a timestamped zip backup of a project (.cst file plus companion directory). |
+| `project backup restore` | Restore a .cst project from a backup archive; an existing target requires --force. |
 | `project bounding-box` | Show or hide the bounding box explicitly. |
 | `project capture-view` | Capture 3D model views as PNG + JSON metadata using preset or custom angles. |
 | `project close` | Close the current CST project and release its resources. |
@@ -1331,6 +1334,31 @@ Project lifecycle and project-level settings.
 | `project units` | Set the CST project unit system. |
 | `project verify` | Verify the expected project is the sole open CST project before writes. |
 | `project wait-unlocked` | Wait until a project companion directory has no .lok files. |
+
+### project backup create
+
+Create a timestamped zip backup of a project (.cst file plus companion directory).
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--label` | str | - | Optional label appended to the archive name (1-40 letters, digits, '.', '_' or '-'). |
+| `--include-results` | bool | false | Include the companion Result directory instead of skipping it. |
+| `--backup-dir` | str | - | Backup root directory (default: <project_dir>/backups/<project_name>/). |
+
+Supports `--dry-run` planning.
+
+### project backup restore
+
+Restore a .cst project from a backup archive; an existing target requires --force.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--backup-path` | str | required | Path to the backup .zip archive. |
+| `--force` | bool | false | Overwrite an existing target project (.cst and companion directory). |
+
+Supports `--dry-run` planning.
 
 ### project bounding-box
 

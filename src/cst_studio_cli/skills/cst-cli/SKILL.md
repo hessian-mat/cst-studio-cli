@@ -36,7 +36,7 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 149 commands across 20 groups. The CLI describes itself; do
+`cst-cli` exposes 151 commands across 20 groups. The CLI describes itself; do
 not invent flags:
 
 ```bash
@@ -89,7 +89,11 @@ parameters first when you use them.
 - Complex inputs can go through `--args-json '<object>'`, `--args-file PATH`
   or `--args-stdin` instead of many flags.
 - For many steps use `cst-cli batch --file-path calls.json` (a JSON list of
-  tool calls), which runs them in order and reports each step.
+  tool calls), which runs them in order and reports each step. `batch` first
+  backs up every existing target project into `<project_dir>/backups/<name>/`
+  (path in `data.backups`; `--no-backup` skips it), and
+  `project backup restore --backup-path <zip> --project-path <target> --force`
+  rolls back to an archive.
 
 ## Long runs, sessions and dialogs
 
