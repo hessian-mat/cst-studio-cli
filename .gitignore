@@ -1,11 +1,11 @@
-# Byte-compiled files
+# byte-compiled files
 __pycache__/
 *.py[cod]
 
 # packaging
 *.egg-info/
-dist/
-build/
+/dist/
+/build/
 
 # unit test & coverage
 htmlcov/
@@ -19,18 +19,24 @@ coverage.xml
 
 # dotenv
 .env
+.env.*
 
 # virtualenv
 .venv/
-.dev-container-venv
+.dev-container-venv/
 venv/
 ENV/
 
-# IDE settings
-vscode/*
+# ide settings
+.vscode/*
 !.vscode/extensions.json
 .idea/
+*.code-workspace
 .mcp.json
 
-# Codacy
+# codacy
 .codacy/
+
+# os generated
+.DS_Store
+Thumbs.db
