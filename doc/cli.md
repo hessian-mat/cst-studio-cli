@@ -77,9 +77,11 @@ Rules:
 
 - **Flag naming** — parameter `x_min` becomes `--x-min`. Parameter flags never collide
   with CLI options (`--format`, `--json`, `--verbose`, `--args-*`, `--dry-run`, `--help`).
-- **Unknown keys** — keys not declared by the tool are dropped before validation, both
-  from JSON sources and from direct flags. A typo in a JSON args file is silently ignored;
-  check `--dry-run` output (`data.args`) to see what was accepted.
+- **Unknown keys** — keys not declared by the tool are rejected with `invalid_argument`
+  before validation (pydantic `extra_forbidden`), listing each unknown key in
+  `error.details.errors`. This matches `batch` steps and applies to every JSON source;
+  direct flags can only name declared parameters. Check accepted names with `--help` or
+  `cst-cli tool describe --tool <slug>`.
 - **Booleans** — accept a bare flag (`--launch`) or an explicit value (`--launch false`,
   `--launch true`). Bare flags mean `true`.
 - **Lists** — flat lists accept repeated flags (`--names a --names b`) or one JSON array

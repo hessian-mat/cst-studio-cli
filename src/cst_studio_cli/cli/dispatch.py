@@ -106,15 +106,13 @@ def _collect_args(tool_def: ToolDef, values: dict[str, Any]) -> dict[str, Any]:
             continue
         merged[name] = normalized
 
-    known = set(tool_def.input_model.model_fields)
-    collected = {key: value for key, value in merged.items() if key in known}
     # Only tools that require project_path inherit the default; tools with an optional
     # project_path (python, session status, material list/info) keep explicit opt-in.
-    if issubclass(tool_def.input_model, ProjectInput) and not collected.get("project_path"):
+    if issubclass(tool_def.input_model, ProjectInput) and not merged.get("project_path"):
         fallback = default_project_path()
         if fallback:
-            collected["project_path"] = fallback
-    return collected
+            merged["project_path"] = fallback
+    return merged
 
 
 def _validation_errors(exc: ValidationError) -> list[dict[str, str]]:
@@ -134,11 +132,23 @@ def _validation_errors(exc: ValidationError) -> list[dict[str, str]]:
 def _validation_message(problems: list[dict[str, str]]) -> str:
     if not problems:
         return "invalid arguments"
-    first = problems[0]
+    unknown = [p["field"] or "?" for p in problems if p["type"] == "extra_forbidden"]
+    if not unknown:
+        first = problems[0]
+        label = first["field"] or "arguments"
+        if len(problems) == 1:
+            return f"{label}: {first['message']}"
+        return f"{len(problems)} argument validation errors; first: {label}: {first['message']}"
+    rest = [p for p in problems if p["type"] != "extra_forbidden"]
+    noun = "unknown argument" if len(unknown) == 1 else "unknown arguments"
+    message = f"{noun}: {', '.join(unknown)}"
+    if not rest:
+        return message
+    first = rest[0]
     label = first["field"] or "arguments"
-    if len(problems) == 1:
-        return f"{label}: {first['message']}"
-    return f"{len(problems)} argument validation errors; first: {label}: {first['message']}"
+    if len(rest) == 1:
+        return f"{message}; {label}: {first['message']}"
+    return f"{message}; {len(rest)} other validation errors; first: {label}: {first['message']}"
 
 
 def exception_envelope(exc: BaseException) -> dict[str, Any]:

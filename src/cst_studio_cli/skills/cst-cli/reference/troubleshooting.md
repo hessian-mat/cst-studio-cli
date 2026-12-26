@@ -50,9 +50,10 @@ lists Design Environments with their open projects.
 
 ## Argument and output problems
 
-- **Unknown JSON keys are dropped silently.** If a command seems to ignore a parameter,
-  check the accepted key names with `cst-cli <command> --dry-run --json` and inspect
-  `data.args`, or run `cst-cli tool describe --tool <slug>`.
+- **Unknown arguments are rejected.** A misspelled key in `--args-json`, `--args-file`,
+  `--args-stdin` or a batch step fails with `invalid_argument` and lists the unknown
+  field under `error.details.errors`. Check the accepted key names with
+  `cst-cli tool describe --tool <slug>` or `cst-cli <command> --help`.
 - **Values starting with `-`** (for example `-L/2`) are parsed as options unless you use
   `--flag=value`: `--x-min=-L/2`.
 - **Validation errors** come back as `invalid_argument` with per-field entries in

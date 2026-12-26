@@ -177,12 +177,51 @@ def test_args_json_file_stdin_merge_and_filter(tmp_path) -> None:
     )
     assert payload["data"]["result"] == 9
 
-    # Unknown keys (e.g. a previous envelope) are filtered before validation.
+    # Unknown keys (e.g. a previous envelope) are rejected before validation, never dropped.
     code, payload, _ = run_json(
         ["python", "--args-json", '{"code": "result = 5", "status": "error", "data": {}}']
     )
-    assert code == 0
-    assert payload["data"]["result"] == 5
+    assert code == 1
+    assert payload["error"]["type"] == "invalid_argument"
+    message = payload["error"]["message"]
+    assert message.startswith("unknown arguments:")
+    assert "status" in message and "data" in message
+    fields = {item["field"] for item in payload["error"]["details"]["errors"]}
+    assert {"status", "data"} <= fields
+
+    args_file.write_text('{"code": "result = 6", "extra": true}', encoding="utf-8")
+    code, payload, _ = run_json(["python", "--args-file", str(args_file)])
+    assert code == 1
+    assert payload["error"]["type"] == "invalid_argument"
+    assert payload["error"]["message"] == "unknown argument: extra"
+    assert {item["field"] for item in payload["error"]["details"]["errors"]} == {"extra"}
+
+    code, payload, _ = run_json(
+        ["python", "--args-stdin"], stdin='{"code": "result = 7", "bogus": 1}'
+    )
+    assert code == 1
+    assert payload["error"]["type"] == "invalid_argument"
+    assert payload["error"]["message"] == "unknown argument: bogus"
+    assert {item["field"] for item in payload["error"]["details"]["errors"]} == {"bogus"}
+
+
+def test_unknown_key_typo_is_rejected_with_field_detail() -> None:
+    code, payload, _ = run_json(
+        [
+            "geometry", "create", "brick",
+            "--args-json",
+            '{"project_path": "demo.cst", "name": "patch", "x_min": 0, "x_max": 20, '
+            '"y_min": 0, "y_mxa": 10, "z_min": 0, "z_max": 1}',
+            "--dry-run",
+        ]
+    )
+    assert code == 1
+    assert payload["error"]["type"] == "invalid_argument"
+    assert payload["error"]["message"].startswith("unknown argument: y_mxa;")
+    assert "y_max: Field required" in payload["error"]["message"]
+    errors = {item["field"]: item for item in payload["error"]["details"]["errors"]}
+    assert errors["y_mxa"]["type"] == "extra_forbidden"
+    assert "y_max" in errors
 
 
 def test_input_errors(tmp_path) -> None:
