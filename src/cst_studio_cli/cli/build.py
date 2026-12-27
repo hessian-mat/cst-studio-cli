@@ -332,9 +332,26 @@ def _make_completion_command() -> CliCommand:
 
 
 SKILL_TARGET_HELP = (
-    "Harness to act on; repeatable or comma-separated. 'all' selects every target. "
-    "Supported targets: " + ", ".join(t.name for t in skills_mod.TARGETS) + "."
+    "Harness to act on; repeatable or comma-separated, 'all' selects every target."
 )
+
+SKILL_TARGET_ALL = "all"
+
+
+def _complete_skill_target(
+    ctx: click.Context, param: click.Parameter, incomplete: str
+) -> list[CompletionItem]:
+    prefix, sep, partial = incomplete.rpartition(",")
+    chosen = {part.strip() for part in prefix.split(",")} if sep else set()
+    if SKILL_TARGET_ALL in chosen:
+        return []
+    entries = [(SKILL_TARGET_ALL, "Every supported target")]
+    entries.extend((target.name, target.label) for target in skills_mod.TARGETS)
+    return [
+        CompletionItem(f"{prefix}{sep}{name}" if sep else name, help=label)
+        for name, label in entries
+        if name not in chosen and name.startswith(partial)
+    ]
 
 
 def _skill_targets_option(group: OptionGroup) -> cloup.Option:
@@ -343,6 +360,7 @@ def _skill_targets_option(group: OptionGroup) -> cloup.Option:
         multiple=True,
         metavar="NAME",
         help=SKILL_TARGET_HELP,
+        shell_complete=_complete_skill_target,
         group=group,
     )
 

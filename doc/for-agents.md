@@ -30,9 +30,9 @@ cst-cli skills status --target claude
 ```
 
 Use the target name for the harness running you (`claude` for Claude Code, `codex` for
-Codex, `omp` for Oh My Pi, ...). `cst-cli skills install --help`
-prints every supported target. Only run `cst-cli skills install` without `--target` if
-you cannot tell which harness you are.
+Codex, `omp` for Oh My Pi, ...). `cst-cli skills status` lists every supported target
+and `--target` tab-completes in the shell. Only run `cst-cli skills install` without
+`--target` if you cannot tell which harness you are.
 
 For a repository-local install add `--scope project --root .` (the copy goes under the
 project's skill directory, e.g. `.claude/skills/cst-cli/`, or a shared `.agents/skills/cst-cli/`
