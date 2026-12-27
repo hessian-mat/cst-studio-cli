@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from cst_studio_cli.engine.core import simulation as simulation_core
 from cst_studio_cli.engine.tools.registry import ToolContext, get_tool
 from cst_studio_cli.engine.vba import validate_vba_input
 
@@ -116,3 +118,95 @@ def test_simulation_tools() -> None:
         )
     with pytest.raises(RuntimeError, match="no CST project"):
         run_tool("simulation status", BASE)
+
+
+SAMPLE_LOG = (
+    "2026-12-28 01:31:19   In order to get an optimal performance, hyperthreading is ignored\n"
+    "                      --------------------------------------------------------------\n"
+    "2026-12-28 01:31:20   Solver started at: 2026-12-28 01:31:20 +0800\n"
+    "2026-12-28 01:31:20     Calculation 1 of 1 (Frequency: 6.5 GHz)\n"
+    "2026-12-28 01:31:21   Adaptive mesh refinement pass 1\n"
+    "                        Number of mesh cells     :\t8729\n"
+    "2026-12-28 01:31:26     Delta calculation        \n"
+    "2026-12-28 01:31:26     All S-Parameters         :\t0.0724517\n"
+    "2026-12-28 01:31:27   Adaptive mesh refinement pass 2\n"
+    "                        Number of mesh cells     :\t12906\n"
+    "2026-12-28 01:31:29     Delta calculation        \n"
+    "2026-12-28 01:31:29     All S-Parameters         :\t0.0336\n"
+    "2026-12-28 01:32:08     Calculation 2 of max. 302 (Frequency: 3.5 GHz)\n"
+    "2026-12-28 01:33:00   Running postprocessing.\n"
+    "2026-12-28 01:34:44   Postprocessing finished.\n"
+    "------------------------------------------------------------------------------\n"
+)
+
+
+def _write_log(root: Path, text: str) -> str:
+    root.mkdir(parents=True, exist_ok=True)
+    project = root / "demo.cst"
+    project.write_text("", encoding="utf-8")
+    log_dir = root / "demo" / "Result"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    (log_dir / "Model.log").write_text(text, encoding="utf-8")
+    return str(project)
+
+
+def test_solver_progress_parser(tmp_path: Path) -> None:
+    project_path = _write_log(tmp_path / "full", SAMPLE_LOG)
+    progress = simulation_core.read_solver_progress(project_path)
+    assert progress["log_found"] is True
+    assert progress["phase"] == "finished"
+    assert progress["adaptive"] == {"pass": 2, "mesh_cells": 12906, "delta_s": 0.0336}
+    assert progress["progress"] == {
+        "calculation": 2,
+        "total": 302,
+        "frequency_ghz": 3.5,
+    }
+    assert progress["last_log_line"] == "2026-12-28 01:34:44   Postprocessing finished."
+    assert progress["log_updated_seconds_ago"] >= 0
+
+    missing = simulation_core.read_solver_progress(str(tmp_path / "nope.cst"))
+    assert missing["log_found"] is False
+    assert missing["phase"] == "unknown"
+
+
+def test_solver_progress_phases(tmp_path: Path) -> None:
+    lines = SAMPLE_LOG.splitlines()
+    adaptive = "\n".join(lines[:12]) + "\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "adaptive", adaptive))
+    assert progress["phase"] == "adaptive_meshing"
+    assert progress["adaptive"]["pass"] == 2
+    assert progress["progress"] == {
+        "calculation": 1,
+        "total": 1,
+        "frequency_ghz": 6.5,
+    }
+
+    sweep = "\n".join(lines[:13]) + "\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "sweep", sweep))
+    assert progress["phase"] == "frequency_sweep"
+
+    started = "\n".join(lines[:3]) + "\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "started", started))
+    assert progress["phase"] == "started"
+
+    failure = "2026-12-28 01:31:20   Solver started at: x\n2026-12-28 01:31:21   *** Error ***\n2026-12-28 01:31:21   Not enough memory.\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "error", failure))
+    assert progress["phase"] == "error"
+    assert progress["last_log_line"].endswith("Not enough memory.")
+
+
+def test_simulation_status_details(tmp_path: Path) -> None:
+    project_path = _write_log(tmp_path, SAMPLE_LOG)
+    project = SimProject(running=False)
+    result, _ = run_tool(
+        "simulation status",
+        {"project_path": project_path, "details": True},
+        project=project,
+    )
+    assert result["running"] is False
+    assert result["phase"] == "finished"
+    assert result["adaptive"]["mesh_cells"] == 12906
+    assert result["log_found"] is True
+
+    plain, _ = run_tool("simulation status", {"project_path": project_path}, project=project)
+    assert set(plain) == {"project_path", "running"}

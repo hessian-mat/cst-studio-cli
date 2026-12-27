@@ -1660,7 +1660,7 @@ Start, stop, wait and inspect solver runs.
 | `simulation pause` | Pause the currently running CST solver. |
 | `simulation resume` | Resume a paused CST solver. |
 | `simulation start` | Start the CST solver asynchronously for the verified working project. |
-| `simulation status` | Check whether the CST solver is currently running for the working project. |
+| `simulation status` | Check the running status of the CST solver for the project. |
 | `simulation stop` | Stop the currently running CST solver. |
 | `simulation wait` | Poll simulation status until the solver finishes or the timeout expires. |
 
@@ -1690,11 +1690,12 @@ Start the CST solver asynchronously for the verified working project.
 
 ### simulation status
 
-Check whether the CST solver is currently running for the working project.
+Check the running status of the CST solver for the project.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
+| `--details` | bool | false | Include solver phase and progress from Result/Model.log. |
 
 ### simulation stop
 

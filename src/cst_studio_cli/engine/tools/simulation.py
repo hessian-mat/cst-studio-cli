@@ -14,7 +14,10 @@ class SimulationStartInput(ProjectInput):
 
 
 class SimulationStatusInput(ProjectInput):
-    pass
+    details: bool = Field(
+        default=False,
+        description="Include solver phase and progress from Result/Model.log.",
+    )
 
 
 class SimulationWaitInput(ProjectInput):
@@ -53,11 +56,14 @@ def simulation_start(args: SimulationStartInput, ctx: ToolContext) -> dict[str, 
 
 @tool(
     path=("simulation", "status"),
-    description="Check whether the CST solver is currently running for the working project.",
+    description="Check the running status of the CST solver for the project.",
 )
 def simulation_status(args: SimulationStatusInput, ctx: ToolContext) -> dict[str, Any]:
     running = simulation_core.is_solver_running(_project(ctx))
-    return {"project_path": args.project_path, "running": running}
+    payload: dict[str, Any] = {"project_path": args.project_path, "running": running}
+    if args.details:
+        payload.update(simulation_core.read_solver_progress(args.project_path))
+    return payload
 
 
 @tool(

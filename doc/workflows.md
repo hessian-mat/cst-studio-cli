@@ -182,6 +182,7 @@ cst-cli monitor probe set --project-path D:/work/patch.cst --field-type E --x 0 
 
 cst-cli simulation start --project-path D:/work/patch.cst
 cst-cli simulation status --project-path D:/work/patch.cst
+cst-cli simulation status --project-path D:/work/patch.cst --details
 cst-cli simulation wait --project-path D:/work/patch.cst --timeout-seconds 600
 cst-cli simulation pause --project-path D:/work/patch.cst
 cst-cli simulation resume --project-path D:/work/patch.cst
@@ -189,7 +190,12 @@ cst-cli simulation stop --project-path D:/work/patch.cst
 ```
 
 `simulation start` returns immediately; `simulation wait` polls until the solver finishes
-or the timeout expires. Solver configuration is also available per solver type:
+or the timeout expires. `simulation status --details` adds `phase`
+(`started`/`adaptive_meshing`/`frequency_sweep`/`postprocessing`/`finished`/`error`/
+`unknown`), `adaptive` (`pass`, `mesh_cells`, `delta_s`), `progress` (`calculation`,
+`total`, `frequency_ghz`) and `last_log_line`, parsed from `<project>/Result/Model.log`;
+it reports the last logged phase, so combine it with `running`. Solver configuration is
+also available per solver type:
 `solver eigenmode`, `solver eigenmode-advanced`, `solver ie`, `solver ie-advanced`,
 `solver multilayer`, `solver options`, `solver fd`, `solver td`.
 
