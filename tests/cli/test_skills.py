@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +30,7 @@ def fake_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]
     monkeypatch.setenv("APPDATA", str(appdata))
     monkeypatch.setenv("LOCALAPPDATA", str(localappdata))
     monkeypatch.delenv("HERMES_HOME", raising=False)
-    for var in ("WORKBUDDY_CONFIG_DIR", "WORKBUDDY_AI_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
+    for var in ("WORKBUDDY_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
         monkeypatch.delenv(var, raising=False)
     return {"home": home, "project": project, "appdata": appdata, "localappdata": localappdata}
 
@@ -161,32 +160,23 @@ def test_workbuddy_and_codebuddy_install_to_default_dirs(
     assert status["codebuddy"]["status"] == "current"
 
 
-def test_workbuddy_ai_edition_and_env_overrides(
+def test_workbuddy_and_codebuddy_env_overrides(
     fake_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for var in ("WORKBUDDY_CONFIG_DIR", "WORKBUDDY_AI_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
-        monkeypatch.delenv(var, raising=False)
     home = fake_env["home"]
-    (home / ".workbuddy-ai" / "skills").mkdir(parents=True)
-    results = si.install_skill(["workbuddy"], scope="user", root=fake_env["project"])
-    wb_ai = home / ".workbuddy-ai" / "skills" / "cst-cli"
-    assert results[0]["status"] == "installed"
-    assert Path(results[0]["path"]) == wb_ai
-    assert (wb_ai / "SKILL.md").is_file()
+    wb_home = fake_env["project"] / "workbuddy-home"
+    cb_home = fake_env["project"] / "codebuddy-home"
+    monkeypatch.setenv("WORKBUDDY_CONFIG_DIR", str(wb_home))
+    monkeypatch.setenv("CODEBUDDY_CONFIG_DIR", str(cb_home))
+    results = si.install_skill(
+        ["workbuddy", "codebuddy"], scope="user", root=fake_env["project"]
+    )
+    rows = _by_target(results)
+    assert Path(rows["workbuddy"]["path"]) == wb_home / "skills" / "cst-cli"
+    assert Path(rows["codebuddy"]["path"]) == cb_home / "skills" / "cst-cli"
+    assert (wb_home / "skills" / "cst-cli" / "SKILL.md").is_file()
+    assert (cb_home / "skills" / "cst-cli" / "SKILL.md").is_file()
     assert not (home / ".workbuddy").exists()
-
-    ai_home = fake_env["project"] / "workbuddy-ai-home"
-    shutil.rmtree(home / ".workbuddy-ai")
-    monkeypatch.setenv("WORKBUDDY_AI_CONFIG_DIR", str(ai_home))
-    results = si.install_skill(["workbuddy"], scope="user", root=fake_env["project"])
-    assert Path(results[0]["path"]) == ai_home / "skills" / "cst-cli"
-
-    custom = fake_env["project"] / "codebuddy-home"
-    monkeypatch.setenv("CODEBUDDY_CONFIG_DIR", str(custom))
-    results = si.install_skill(["codebuddy"], scope="user", root=fake_env["project"])
-    cb = custom / "skills" / "cst-cli"
-    assert Path(results[0]["path"]) == cb
-    assert (cb / "SKILL.md").is_file()
     assert not (home / ".codebuddy").exists()
 
 

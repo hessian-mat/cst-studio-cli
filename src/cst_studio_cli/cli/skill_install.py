@@ -164,18 +164,8 @@ def _targets() -> tuple[Target, ...]:
         ),
         Target(
             "workbuddy", "WorkBuddy",
-            user=(
-                "$WORKBUDDY_CONFIG_DIR/skills",
-                "$WORKBUDDY_AI_CONFIG_DIR/skills",
-                "~/.workbuddy/skills",
-                "~/.workbuddy-ai/skills",
-            ),
-            markers=(
-                "$WORKBUDDY_CONFIG_DIR",
-                "$WORKBUDDY_AI_CONFIG_DIR",
-                "~/.workbuddy",
-                "~/.workbuddy-ai",
-            ),
+            user=("$WORKBUDDY_CONFIG_DIR/skills", "~/.workbuddy/skills"),
+            markers=("$WORKBUDDY_CONFIG_DIR", "~/.workbuddy"),
         ),
         Target(
             "codebuddy", "CodeBuddy CLI",
