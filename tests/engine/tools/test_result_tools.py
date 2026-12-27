@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import types
 from dataclasses import dataclass
@@ -22,11 +23,16 @@ class FakeExecResult:
 
 
 class FakeExecutor:
-    def __init__(self, query_rows: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        query_rows: list[str] | None = None,
+        query_error: Exception | None = None,
+    ) -> None:
         self.history: list[tuple[str, str]] = []
         self.immediate: list[str] = []
         self.queries: list[str] = []
         self.query_rows = list(query_rows or [])
+        self.query_error = query_error
 
     def add_history(self, code: str, *, label=None, timeout=None, validate: bool = True):
         self.history.append((label or "", code))
@@ -38,6 +44,8 @@ class FakeExecutor:
 
     def query(self, code: str, **kwargs) -> list[str]:
         self.queries.append(code)
+        if self.query_error is not None:
+            raise self.query_error
         return list(self.query_rows)
 
 
@@ -50,7 +58,6 @@ class FakeItem:
         ydata: list[Any] | None = None,
         run_id: int = 0,
         params: dict[str, Any] | None = None,
-        result_type: str | None = None,
     ) -> None:
         self.treepath = treepath
         self.title = treepath.rsplit("\\", 1)[-1]
@@ -60,7 +67,6 @@ class FakeItem:
         self._xdata = xdata or [1.0, 2.0]
         self._ydata = ydata if ydata is not None else [0.5 + 0.25j, 1.0 + 0.0j]
         self._params = params or {"L": 10.0}
-        self._result_type = result_type
 
     @property
     def length(self) -> int:
@@ -75,36 +81,6 @@ class FakeItem:
     def get_parameter_combination(self) -> dict[str, Any]:
         return dict(self._params)
 
-    def get_result_type(self) -> str | None:
-        return self._result_type
-
-    def get_backing_files(self) -> list[str]:
-        return ["result.rex"] if self._result_type else []
-
-
-class FakeResult2D:
-    title = "e-field"
-    xlabel = "x"
-    ylabel = "y"
-    xunit = "mm"
-    yunit = "mm"
-    dataunit = "V/m"
-    xmin = 0.0
-    xmax = 1.0
-    ymin = 0.0
-    ymax = 2.0
-    nx = 2
-    ny = 2
-
-    def get_xpositions(self) -> list[float]:
-        return [0.0, 1.0]
-
-    def get_ypositions(self) -> list[float]:
-        return [0.0, 2.0]
-
-    def get_data(self) -> list[list[float]]:
-        return [[1.0, 2.0], [3.0, 4.0]]
-
 
 class FakeModule:
     def __init__(self, items: list[str] | None = None) -> None:
@@ -117,7 +93,6 @@ class FakeModule:
                 "1D Results\\Z Matrix\\Z1,1",
                 "1D Results\\Adaptive Meshing\\f=10\\S-Parameters\\S1,1",
                 "1D Results\\Efficiencies\\Tot. Efficiency [1]",
-                "2D/3D Results\\E-Field\\e-field (f=10) [1]",
             ]
         )
         self.runs = {
@@ -126,15 +101,13 @@ class FakeModule:
             "1D Results\\Z Matrix\\Z1,1": [0],
             "1D Results\\Adaptive Meshing\\f=10\\S-Parameters\\S1,1": [0],
             "1D Results\\Efficiencies\\Tot. Efficiency [1]": [0],
+            "1D Results\\Schematic\\V1": [0],
         }
         self.params = {0: {"L": 10.0}, 1: {"L": 12.5}}
         self.calls: list[tuple] = []
-        self.has_2d = True
 
-    def get_tree_items(self, filter: str | None = None) -> list[str]:
-        self.calls.append(("get_tree_items", filter))
-        if filter not in (None, "0D/1D"):
-            raise ValueError("supported filter options for get_tree_items are: '0D/1D'.")
+    def get_tree_items(self) -> list[str]:
+        self.calls.append(("get_tree_items",))
         return list(self.items)
 
     def get_run_ids(self, treepath: str) -> list[int]:
@@ -164,12 +137,6 @@ class FakeModule:
             raise ValueError(f"no parameter combination for run {run_id}")
         return dict(self.params[run_id])
 
-    def get_result2d_item(self, treepath: str) -> FakeResult2D:
-        self.calls.append(("get_result2d_item", treepath))
-        if not self.has_2d:
-            raise AttributeError("get_result2d_item")
-        return FakeResult2D()
-
 
 class FakeProjectFile:
     last_path: str | None = None
@@ -197,22 +164,8 @@ class FakeProjectFile:
         return self.module_schematic
 
 
-def install_fake_results(monkeypatch, *, has_2d: bool = True, fields_supported: bool = False) -> None:
+def install_fake_results(monkeypatch) -> FakeModule:
     module_3d = FakeModule()
-    module_3d.has_2d = has_2d
-    if not has_2d:
-        module_3d.get_result2d_item = None  # type: ignore[assignment]
-    if fields_supported:
-        class FieldModule(FakeModule):
-            def get_tree_items(self, filter: str | None = None) -> list[str]:
-                if filter in ("2D/3D", "2D/3D recursive"):
-                    return ["2D/3D Results\\E-Field\\e-field (f=10) [1]"]
-                return super().get_tree_items(filter)
-
-            def get_result_item(self, treepath: str, run_id: int = 0, load_impedances: bool = True):
-                return FakeItem(treepath, result_type="Efield3D")
-
-        module_3d = FieldModule()
 
     class ProjectFile(FakeProjectFile):
         pass
@@ -241,7 +194,11 @@ def run_tool(
     project_path: str | None = None,
 ):
     tool_def = get_tool(name)
-    args = tool_def.input_model.model_validate({"project_path": project_path or "demo.cst", **payload} if "project_path" not in payload else payload)
+    args = tool_def.input_model.model_validate(
+        {"project_path": project_path or "demo.cst", **payload}
+        if "project_path" not in payload
+        else payload
+    )
     ex = executor or FakeExecutor()
     ctx = ToolContext(executor=ex, project_path=project_path or "demo.cst")
     result = tool_def.handler(args, ctx)
@@ -257,71 +214,158 @@ def project_file(tmp_path: Path) -> str:
     return str(path)
 
 
-def test_result_list_subprojects_runs_items(monkeypatch, project_file: str) -> None:
-    install_fake_results(monkeypatch)
+class CsvWriterExecutor(FakeExecutor):
+    """Writes ``content`` to the file named by the generated VBA ``.FileName``."""
 
+    def __init__(self, content: str) -> None:
+        super().__init__()
+        self.content = content
+
+    def execute_now(self, code: str, **kwargs) -> FakeExecResult:
+        self.immediate.append(code)
+        match = re.search(r'\.FileName\s*\(?"([^"]+)"', code)
+        assert match
+        Path(match.group(1)).write_text(self.content, encoding="utf-8")
+        return FakeExecResult(entrypoint="fake.execute_now")
+
+
+FARFIELD_CSV = (
+    "Theta [deg.]  Phi   [deg.]  Abs(Grlz)[dBi   ]   Abs(Theta)[dBi   ]  "
+    "Phase(Theta)[deg.]  Abs(Phi  )[dBi   ]  Phase(Phi  )[deg.]  Ax.Ratio[dB    ]\n"
+    "------------------------------------------------------------------------------------------------------------------------------------------------------\n"
+    "   0.000   0.000   7.449e+00   7.449e+00   247.224   -6.759e+01   104.012   4.000e+01\n"
+    "   0.000   180.000   7.300e+00   7.300e+00   246.000   -6.700e+01   100.000   3.900e+01\n"
+    "   5.000   0.000   7.331e+00   7.331e+00   246.903   -6.766e+01   104.520   4.000e+01\n"
+)
+
+
+def test_result_list_merges_curves_and_live_tree(monkeypatch, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    rows = [
+        "0\t2D/3D Results",
+        "1\t2D/3D Results\\E-Field",
+        "2\t2D/3D Results\\E-Field\\e-field (f=10) [1]",
+        "1\t2D/3D Results\\H-Field",
+        "2\t2D/3D Results\\H-Field\\h-field (f=10) [1]",
+        "0\tFarfields",
+        "1\tFarfields\\farfield (f=4.2) [1]",
+    ]
+    executor = FakeExecutor(query_rows=rows)
+    result, _ = run_tool("result list", {}, executor=executor, project_path=project_file)
+    assert result["count"] == 8  # 5 curve + 2 field + 1 farfield
+    by_path = {item["result_path"]: item for item in result["items"]}
+    s11 = by_path["1D Results\\S-Parameters\\S1,1"]
+    assert s11["kind"] == "curve"
+    assert s11["source"] == "cst.results"
+    assert s11["run_ids"] == [0, 1]
+    assert "branch" not in s11
+    efield = by_path["2D/3D Results\\E-Field\\e-field (f=10) [1]"]
+    assert efield["kind"] == "field"
+    assert efield["field_kind"] == "e-field"
+    assert efield["source"] == "live_tree_query"
+    assert "run_ids" not in efield
+    farfield = by_path["Farfields\\farfield (f=4.2) [1]"]
+    assert farfield["kind"] == "farfield"
+    assert farfield["field_kind"] is None
+    assert farfield["source"] == "live_tree_query"
+    assert "run_ids" not in farfield
+    assert "live_tree_error" not in result
+    query = executor.queries[0]
+    assert "Resulttree.GetFirstChildName" in query
+    assert '"2D/3D Results"' in query
+    assert '"Farfields"' in query
+
+
+def test_result_list_filters_and_live_error(monkeypatch, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    rows = ["0\tFarfields", "1\tFarfields\\farfield (f=4.2) [1]"]
     result, _ = run_tool(
-        "result list subprojects",
-        {},
+        "result list",
+        {"result_path": "Farfields"},
+        executor=FakeExecutor(query_rows=rows),
         project_path=project_file,
     )
+    assert [item["result_path"] for item in result["items"]] == [
+        "Farfields\\farfield (f=4.2) [1]"
+    ]
+
+    result, _ = run_tool(
+        "result list",
+        {"result_path": "1D Results\\S-Parameters"},
+        executor=FakeExecutor(query_rows=[]),
+        project_path=project_file,
+    )
+    assert [item["result_path"] for item in result["items"]] == [
+        "1D Results\\S-Parameters\\S1,1"
+    ]
+
+    result, _ = run_tool(
+        "result list",
+        {"kind": "field"},
+        executor=FakeExecutor(query_rows=rows),
+        project_path=project_file,
+    )
+    assert result["count"] == 0
+
+    result, _ = run_tool(
+        "result list",
+        {"kind": "curve"},
+        executor=FakeExecutor(query_rows=[]),
+        project_path=project_file,
+    )
+    assert result["count"] == 5
+    by_path = {item["result_path"]: item for item in result["items"]}
+    assert by_path["1D Results\\S-Parameters\\S1,1"]["run_ids"] == [0, 1]
+    assert by_path["1D Results\\Y Matrix\\Y1,1"]["run_ids"] == [0]
+
+    # A failing live tree query (project not open in CST) keeps the 1D items and says why.
+    failing = FakeExecutor(
+        query_error=RuntimeError("expected project is not open in CST: demo.cst")
+    )
+    result, _ = run_tool("result list", {}, executor=failing, project_path=project_file)
+    assert result["count"] == 5
+    assert "expected project is not open in CST" in result["live_tree_error"]
+
+    result, _ = run_tool(
+        "result list",
+        {"module_type": "schematic"},
+        executor=FakeExecutor(query_rows=[]),
+        project_path=project_file,
+    )
+    assert [item["result_path"] for item in result["items"]] == [
+        "1D Results\\Schematic\\V1"
+    ]
+
+
+def test_result_runs_and_parameters(monkeypatch, project_file: str) -> None:
+    module = install_fake_results(monkeypatch)
+    result, _ = run_tool("result runs", {}, project_path=project_file)
+    assert result["run_ids"] == [0, 1]
     assert result["count"] == 2
     assert result["subprojects"] == ["SubA", "SubB"]
-    assert FakeProjectFile.last_path == str(Path(project_file).resolve())
-    assert FakeProjectFile.last_allow_interactive is False
-
-    result, _ = run_tool("result list runs", {"result_path": "1D Results\\S-Parameters\\S1,1"}, project_path=project_file)
-    assert result["run_ids"] == [0, 1]
-    assert result["count"] == 2
-
-    result, _ = run_tool("result list runs", {}, project_path=project_file)
-    assert result["run_ids"] == [0, 1]
     assert result["result_path"] is None
 
     result, _ = run_tool(
-        "result list items",
-        {"result_path": "1D Results\\S-Parameters", "filter": "0d_1d"},
+        "result runs",
+        {"result_path": "1D Results\\S-Parameters\\S1,1"},
         project_path=project_file,
     )
-    assert result["count"] == 1
-    assert result["items"] == ["1D Results\\S-Parameters\\S1,1"]
-    assert result["filter"] == "0D/1D"
+    assert result["run_ids"] == [0, 1]
 
-    result, _ = run_tool(
-        "result list items",
-        {"module_type": "schematic"},
-        project_path=project_file,
-    )
-    assert result["module_type"] == "schematic"
-    assert result["items"] == ["1D Results\\Schematic\\V1"]
-
-
-def test_result_show_parameters_list_sparams(monkeypatch, project_file: str) -> None:
-    module = install_fake_results(monkeypatch)
-    result, _ = run_tool(
-        "result show-parameters", {"run_id": 1}, project_path=project_file
-    )
+    result, _ = run_tool("result runs", {"run_id": 1}, project_path=project_file)
     assert result["run_id"] == 1
     assert result["parameters"] == {"L": 12.5}
     assert ("get_parameter_combination", 1) in module.calls
 
-    result, _ = run_tool("result list sparams", {}, project_path=project_file)
-    assert result["count"] == 4
-    kinds = {entry["result_path"]: entry["kind"] for entry in result["results"]}
-    assert kinds["1D Results\\S-Parameters\\S1,1"] == "S"
-    assert kinds["1D Results\\Y Matrix\\Y1,1"] == "Y"
-    assert kinds["1D Results\\Z Matrix\\Z1,1"] == "Z"
-    assert kinds["1D Results\\Adaptive Meshing\\f=10\\S-Parameters\\S1,1"] == "S"
-    assert all("run_ids" in entry for entry in result["results"])
 
-
-def test_result_get_1d_and_export_sparams(monkeypatch, tmp_path: Path, project_file: str) -> None:
+def test_result_get_curve(monkeypatch, tmp_path: Path, project_file: str) -> None:
     install_fake_results(monkeypatch)
     result, _ = run_tool(
-        "result get 1d",
+        "result get",
         {"result_path": "1D Results\\S-Parameters\\S1,1", "run_id": 0},
         project_path=project_file,
     )
+    assert result["kind"] == "curve"
     assert result["result_path"] == "1D Results\\S-Parameters\\S1,1"
     assert result["xdata"] == [1.0, 2.0]
     assert result["ydata"] == [
@@ -333,7 +377,7 @@ def test_result_get_1d_and_export_sparams(monkeypatch, tmp_path: Path, project_f
     assert result["run_id"] == 0
 
     result, _ = run_tool(
-        "result get 1d",
+        "result get",
         {"result_path": "1D Results\\S-Parameters\\S1,1", "max_points": 1},
         project_path=project_file,
     )
@@ -342,7 +386,7 @@ def test_result_get_1d_and_export_sparams(monkeypatch, tmp_path: Path, project_f
     assert len(result["ydata"]) == 1
 
     result, _ = run_tool(
-        "result get 1d",
+        "result get",
         {"result_path": "1D Results\\S-Parameters\\S1,1", "max_points": 0},
         project_path=project_file,
     )
@@ -351,138 +395,142 @@ def test_result_get_1d_and_export_sparams(monkeypatch, tmp_path: Path, project_f
 
     out = tmp_path / "curve.json"
     result, _ = run_tool(
-        "result get 1d",
+        "result get",
         {"result_path": "1D Results\\S-Parameters\\S1,1", "output": str(out)},
         project_path=project_file,
     )
     assert result["output"] == str(out.resolve())
-    saved = json.loads(out.read_text(encoding="utf-8"))
-    assert saved["ydata"][0] == {"real": 0.5, "imag": 0.25}
 
-    with pytest.raises(ValidationError):
-        run_tool(
-            "result export sparams",
-            {"output": str(tmp_path / "a.json")},
-            project_path=project_file,
-        )
-    out2 = tmp_path / "s11.json"
+    # A relative --output resolves against the project directory.
     result, _ = run_tool(
-        "result export sparams",
-        {"output": str(out2), "response_port": 1, "excitation_port": 1},
+        "result get",
+        {"result_path": "1D Results\\S-Parameters\\S1,1", "output": "rel_curve.json"},
         project_path=project_file,
     )
-    assert result["result_path"] == "1D Results\\S-Parameters\\S1,1"
-    assert result["point_count"] == 2
-    assert json.loads(out2.read_text(encoding="utf-8"))["xdata"] == [1.0, 2.0]
+    assert result["output"] == str((tmp_path / "rel_curve.json").resolve())
+    assert (tmp_path / "rel_curve.json").is_file()
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["status"] == "success"
+    assert saved["data"]["kind"] == "curve"
+    assert saved["data"]["ydata"][0] == {"real": 0.5, "imag": 0.25}
+
     with pytest.raises(ValueError, match="end with .json"):
         run_tool(
-            "result export sparams",
-            {"output": str(tmp_path / "a.txt"), "result_path": "1D Results\\S-Parameters\\S1,1"},
+            "result get",
+            {"result_path": "1D Results\\S-Parameters\\S1,1", "output": str(tmp_path / "a.txt")},
             project_path=project_file,
         )
 
-
-def test_result_get_2d_offline_and_live_fallback(
-    monkeypatch, tmp_path: Path, project_file: str
-) -> None:
-    install_fake_results(monkeypatch, has_2d=True)
     result, _ = run_tool(
-        "result get 2d",
-        {"result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]"},
+        "result get",
+        {"module_type": "schematic", "result_path": "1D Results\\Schematic\\V1"},
         project_path=project_file,
     )
-    assert result["nx"] == 2 and result["ny"] == 2
-    assert result["data"] == [[1.0, 2.0], [3.0, 4.0]]
-    assert result["xpositions"] == [0.0, 1.0]
-    out = tmp_path / "r2d.json"
+    assert result["kind"] == "curve"
+    assert result["result_path"] == "1D Results\\Schematic\\V1"
+
+
+def test_result_get_field_table(monkeypatch, tmp_path: Path, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    executor = CsvWriterExecutor("x,y,val\n1,0,3.5\n2,0,4\n")
+    out = tmp_path / "field.json"
     result, _ = run_tool(
-        "result get 2d",
-        {"result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]", "output": str(out)},
-        project_path=project_file,
-    )
-    assert out.is_file()
-
-    # Live fallback when the CST 2025 cst.results binding has no 2D API.
-    install_fake_results(monkeypatch, has_2d=False)
-    import re
-
-    class CsvWriterExecutor(FakeExecutor):
-        def execute_now(self, code: str, **kwargs) -> FakeExecResult:
-            self.immediate.append(code)
-            match = re.search(r'\.FileName "([^"]+)"', code)
-            assert match
-            Path(match.group(1)).write_text("x,y,val\n1,0,3.5\n2,0,4\n", encoding="utf-8")
-            return FakeExecResult(entrypoint="fake.execute_now")
-
-    executor = CsvWriterExecutor()
-    result, _ = run_tool(
-        "result get 2d",
-        {"result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]"},
+        "result get",
+        {
+            "result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]",
+            "output": str(out),
+        },
         executor=executor,
         project_path=project_file,
     )
+    assert result["kind"] == "field"
     assert result["source"] == "live_ascii_export"
-    assert result["row_count"] == 3
-    assert result["rows"][1] == [1, 0, 3.5]
+    assert result["row_count"] == 2
+    assert result["rows"] == [[1, 0, 3.5], [2, 0, 4]]
+    assert result["header"] == ["x,y,val"]
     assert result["entrypoint"] == "fake.execute_now"
+    assert out.is_file()
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["status"] == "success"
+    assert saved["data"]["rows"][0] == [1, 0, 3.5]
+    code = executor.immediate[-1]
+    assert "SelectTreeItem" in code
+    assert "ASCIIExport" in code
+    assert "2D/3D Results\\E-Field\\e-field (f=10) [1]" in code
 
 
-def test_result_list_fields_offline_and_live(
-    monkeypatch, project_file: str
-) -> None:
-    install_fake_results(monkeypatch, fields_supported=True)
-    result, _ = run_tool("result list fields", {}, project_path=project_file)
-    assert result["source"] == "cst.results"
-    assert result["count"] == 1
-    entry = result["results"][0]
-    assert entry["result_type"] == "Efield3D"
-    assert entry["field_kind"] == "e-field"
-    assert entry["backing_files"] == ["result.rex"]
-
-    # Live tree-query fallback (CST 2025 cst.results rejects 2D/3D filters).
-    install_fake_results(monkeypatch, fields_supported=False)
-    rows = [
-        "0\t2D/3D Results",
-        "1\t2D/3D Results\\E-Field",
-        "2\t2D/3D Results\\E-Field\\e-field (f=10) [1]",
-        "1\t2D/3D Results\\H-Field",
-        "2\t2D/3D Results\\H-Field\\h-field (f=10) [1]",
-    ]
-    executor = FakeExecutor(query_rows=rows)
+def test_result_get_farfield_grid(monkeypatch, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    executor = CsvWriterExecutor(FARFIELD_CSV)
     result, _ = run_tool(
-        "result list fields",
-        {},
+        "result get",
+        {"result_path": "Farfields\\farfield (f=4.2) [1]", "quantity": "gain"},
         executor=executor,
         project_path=project_file,
     )
-    assert result["source"] == "live_tree_query"
-    assert result["count"] == 2
-    assert [entry["result_path"] for entry in result["results"]] == [
-        "2D/3D Results\\E-Field\\e-field (f=10) [1]",
-        "2D/3D Results\\H-Field\\h-field (f=10) [1]",
+    assert result["kind"] == "farfield"
+    assert result["quantity"] == "gain"
+    assert result["source"] == "live_ascii_export"
+    assert result["theta_deg"] == [0.0, 5.0]
+    assert result["phi_deg"] == [0.0, 180.0]
+    assert result["columns"] == [
+        "theta_deg",
+        "phi_deg",
+        "abs_value_db",
+        "abs_theta_db",
+        "phase_theta_deg",
+        "abs_phi_db",
+        "phase_phi_deg",
+        "axial_ratio_db",
     ]
-    assert result["results"][0]["field_kind"] == "e-field"
-    assert result["results"][1]["field_kind"] == "h-field"
-    assert "Resulttree.GetFirstChildName" in executor.queries[0]
+    assert result["row_count"] == 3
+    assert result["rows"][0][0] == 0.0
+    assert result["rows"][2][0] == 5.0
+    assert len(result["header"]) == 1
+    code = executor.immediate[-1]
+    assert "FarfieldPlot" in code
+    assert '.SetPlotMode ("gain")' in code
+    assert "ASCIIExport" in code
+
+
+def test_result_get_farfield_cut_node(monkeypatch, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    executor = CsvWriterExecutor("Theta  Abs(Grlz)\n 0.0 7.4\n 5.0 7.2\n")
+    result, _ = run_tool(
+        "result get",
+        {"result_path": "Farfields\\Farfield Cuts\\Excitation [1]\\Phi=0\\farfield (f=13)"},
+        executor=executor,
+        project_path=project_file,
+    )
+    assert result["kind"] == "farfield"
+    assert result["source"] == "live_ascii_export"
+    assert result["row_count"] == 2
+    assert result["rows"][0] == [0, 7.4]
+    code = executor.immediate[-1]
+    assert "FarfieldPlot" not in code
+    assert "ASCIIExport" in code
+    assert "Farfield Cuts" in code
 
 
 def test_result_export_touchstone(tmp_path: Path) -> None:
     project_path = str(tmp_path / "proj" / "demo.cst")
     executor = FakeExecutor()
+    target = tmp_path / "proj" / "design.s2p"
     result, ex = run_tool(
-        "result export touchstone",
+        "result export",
         {
             "output": "design.s2p",
+            "file_format": "touchstone",
             "impedance": 50,
             "parameter_type": "S",
-            "file_format": "RI",
+            "touchstone_format": "RI",
             "num_samples": 2,
         },
         executor=executor,
         project_path=project_path,
     )
-    target = tmp_path / "proj" / "design.s2p"
     assert result["output"] == str(target.resolve())
+    assert result["file_format"] == "touchstone"
     assert result["parameter_type"] == "S"
     assert result["impedance"] == 50.0
     code = ex.immediate[-1]
@@ -498,9 +546,10 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
     assert ".Fmin" not in code
 
     result, ex = run_tool(
-        "result export touchstone",
+        "result export",
         {
-            "output": "design_tl.s2p",
+            "output": str(tmp_path / "proj" / "design_tl.s2p"),
+            "file_format": "touchstone",
             "frequency_range": "limited",
             "f_min": 9.5,
             "f_max": 11.0,
@@ -515,18 +564,20 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
     assert '  .Fmin ("9.5")' in code
     assert '  .Fmax ("11")' in code
     assert '  .SetNSamples ("21")' in code
+
     with pytest.raises(ValidationError):
         run_tool(
-            "result export touchstone",
-            {"output": "x.s2p", "frequency_range": "limited"},
+            "result export",
+            {"output": "x.s2p", "file_format": "touchstone", "frequency_range": "limited"},
             executor=executor,
             project_path=project_path,
         )
     with pytest.raises(ValidationError):
         run_tool(
-            "result export touchstone",
+            "result export",
             {
                 "output": "x.s2p",
+                "file_format": "touchstone",
                 "frequency_range": "limited",
                 "f_min": 9.5,
                 "f_max": 11.0,
@@ -536,33 +587,42 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
         )
     with pytest.raises(ValidationError):
         run_tool(
-            "result export touchstone",
-            {"output": "x.s2p", "frequency_range": "Bogus"},
+            "result export",
+            {"output": "x.s2p", "file_format": "touchstone", "frequency_range": "Bogus"},
+            executor=executor,
+            project_path=project_path,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {
+                "output": "x.s2p",
+                "file_format": "touchstone",
+                "result_path": "1D Results\\S-Parameters\\S1,1",
+            },
             executor=executor,
             project_path=project_path,
         )
 
 
-def test_result_export_field_voltage_clear(tmp_path: Path) -> None:
-    out = tmp_path / "field.csv"
+def test_result_export_ascii_nodes(tmp_path: Path) -> None:
     executor = FakeExecutor()
+    out = tmp_path / "field.csv"
     result, ex = run_tool(
-        "result export field",
+        "result export",
         {
             "result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]",
             "output": str(out),
-            "quantity": "e_field",
+            "file_format": "csv",
             "mode": "fixed_width",
             "step_x": 1.5,
             "step_y": 2,
             "subvolume": [0, 10, 0, 5, 0, 2],
-            "file_format": "csv",
-            "csv_separator": ";",
         },
         executor=executor,
     )
-    assert result["quantity"] == "e-field"
     assert result["file_format"] == "csv"
+    assert result["kind"] == "field"
     code = ex.immediate[-1]
     assert 'SelectTreeItem("2D/3D Results\\E-Field\\e-field (f=10) [1]")' in code
     assert "With ASCIIExport" in code
@@ -572,22 +632,17 @@ def test_result_export_field_voltage_clear(tmp_path: Path) -> None:
     assert '  .StepY "2"' in code
     assert '  .SetSubvolume "0", "10", "0", "5", "0", "2"' in code
     assert '  .SetFileType "csv"' in code
-    assert '  .SetCsvSeparator ";"' in code
+    assert '  .SetCsvSeparator ","' in code
     assert "  .Execute" in code
-
-    with pytest.raises(ValidationError):
-        run_tool("result export field", {"result_path": "x", "output": "y", "quantity": "bogus"}, executor=executor)
-    with pytest.raises(ValidationError):
-        run_tool(
-            "result export field",
-            {"result_path": "x", "output": "y", "quantity": "e-field", "subvolume": [0, 1, 0, 1, 0]},
-            executor=executor,
-        )
 
     out2 = tmp_path / "voltage.txt"
     result, ex = run_tool(
-        "result export voltage",
-        {"result_path": "1D Results\\Port signals\\Port1 Voltage", "output": str(out2)},
+        "result export",
+        {
+            "result_path": "1D Results\\Port signals\\Port1 Voltage",
+            "output": str(out2),
+            "file_format": "ascii",
+        },
         executor=executor,
     )
     assert result["output"] == str(out2.resolve())
@@ -596,21 +651,38 @@ def test_result_export_field_voltage_clear(tmp_path: Path) -> None:
     assert '  .Mode "FixedNumber"' in code
     assert '  .SetFileType "ascii"' in code
 
-    result, ex = run_tool("result clear", {}, executor=executor)
-    assert result["cleared"] is True
-    assert ex.immediate[-1] == "DeleteResults"
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {"result_path": "x", "output": "y", "subvolume": [0, 1, 0, 1, 0]},
+            executor=executor,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {"result_path": "2D/3D Results\\E-Field\\e", "output": "y", "file_format": "ffs"},
+            executor=executor,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {"result_path": "2D/3D Results\\E-Field\\e", "output": "y", "quantity": "gain"},
+            executor=executor,
+        )
+    with pytest.raises(ValidationError):
+        run_tool("result export", {"output": "y"}, executor=executor)
 
 
 def test_result_export_farfield(tmp_path: Path) -> None:
     executor = FakeExecutor()
     cut_path = "Farfields\\Farfield Cuts\\Excitation [1]\\Phi=0\\farfield (f=13)"
-    out = tmp_path / "cut.json"
+    out = tmp_path / "cut.csv"
     result, ex = run_tool(
-        "result export farfield",
-        {"kind": "cut", "result_path": cut_path, "output": str(out)},
+        "result export",
+        {"result_path": cut_path, "output": str(out)},
         executor=executor,
     )
-    assert result["kind"] == "cut"
+    assert result["kind"] == "farfield"
     code = ex.immediate[-1]
     assert f'SelectTreeItem "{cut_path}"' in code
     assert "With ASCIIExport" in code
@@ -618,10 +690,9 @@ def test_result_export_farfield(tmp_path: Path) -> None:
 
     out_grid = tmp_path / "grid.csv"
     result, ex = run_tool(
-        "result export farfield",
+        "result export",
         {
-            "kind": "grid",
-            "monitor": "farfield (f=3) [1]",
+            "result_path": "Farfields\\farfield (f=3) [1]",
             "quantity": "gain",
             "file_format": "csv",
             "output": str(out_grid),
@@ -629,6 +700,7 @@ def test_result_export_farfield(tmp_path: Path) -> None:
         executor=executor,
     )
     assert result["result_path"] == "Farfields\\farfield (f=3) [1]"
+    assert result["quantity"] == "gain"
     code = ex.immediate[-1]
     assert 'If Not SelectTreeItem("Farfields\\farfield (f=3) [1]") Then' in code
     assert '  .SetPlotMode ("gain")' in code
@@ -638,9 +710,8 @@ def test_result_export_farfield(tmp_path: Path) -> None:
 
     out_ffs = tmp_path / "grid.ffs"
     result, ex = run_tool(
-        "result export farfield",
+        "result export",
         {
-            "kind": "grid",
             "result_path": "Farfields\\farfield (f=3) [1]",
             "file_format": "ffs",
             "output": str(out_ffs),
@@ -654,15 +725,119 @@ def test_result_export_farfield(tmp_path: Path) -> None:
     assert "ASCIIExport" not in code.replace("ASCIIExportAsSource", "")
 
     with pytest.raises(ValidationError):
-        run_tool("result export farfield", {"kind": "cut", "output": "x"}, executor=executor)
-    with pytest.raises(ValidationError):
         run_tool(
-            "result export farfield",
-            {"kind": "cut", "result_path": "Farfields\\farfield (f=3)", "output": "x"},
+            "result export",
+            {
+                "result_path": "Farfields\\farfield (f=3) [1]",
+                "file_format": "ascii",
+                "output": "x.txt",
+            },
             executor=executor,
         )
     with pytest.raises(ValidationError):
-        run_tool("result export farfield", {"kind": "grid", "output": "x"}, executor=executor)
+        run_tool(
+            "result export",
+            {
+                "result_path": "Farfields\\Farfield Cuts\\Excitation [1]\\Phi=0\\farfield (f=13)",
+                "file_format": "ffs",
+                "output": "x.ffs",
+            },
+            executor=executor,
+        )
+
+
+def test_result_option_validation(monkeypatch, project_file: str) -> None:
+    install_fake_results(monkeypatch)
+    # result get: options only apply to their result kind
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result get",
+            {"result_path": "1D Results\\S-Parameters\\S1,1", "quantity": "gain"},
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result get",
+            {"result_path": "Farfields\\farfield (f=4.2) [1]", "max_points": 5},
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result get",
+            {"result_path": "Farfields\\farfield (f=4.2) [1]", "run_id": 1},
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result get",
+            {
+                "result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]",
+                "module_type": "schematic",
+            },
+            project_path=project_file,
+        )
+
+    # result export: touchstone / sampling / quantity groups are mutually exclusive
+    executor = FakeExecutor()
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {"file_format": "touchstone", "output": "x.s2p", "step_x": 1.0},
+            executor=executor,
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {
+                "result_path": "2D/3D Results\\E-Field\\e-field (f=10) [1]",
+                "output": "x.csv",
+                "impedance": 75,
+            },
+            executor=executor,
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {
+                "result_path": "Farfields\\farfield (f=4.2) [1]",
+                "output": "x.csv",
+                "step_x": 1.0,
+            },
+            executor=executor,
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {
+                "result_path": "Farfields\\farfield (f=4.2) [1]",
+                "file_format": "ffs",
+                "output": "x.ffs",
+                "quantity": "gain",
+            },
+            executor=executor,
+            project_path=project_file,
+        )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "result export",
+            {
+                "result_path": "Farfields\\Farfield Cuts\\Excitation [1]\\Phi=0\\farfield (f=13)",
+                "output": "x.csv",
+                "quantity": "gain",
+            },
+            executor=executor,
+            project_path=project_file,
+        )
+
+
+def test_result_clear() -> None:
+    executor = FakeExecutor()
+    result, ex = run_tool("result clear", {}, executor=executor)
+    assert result["cleared"] is True
+    assert ex.immediate[-1] == "DeleteResults"
 
 
 def test_results_auto_enable_interactive_when_project_is_open(monkeypatch, tmp_path) -> None:

@@ -195,35 +195,50 @@ or the timeout expires. Solver configuration is also available per solver type:
 
 ## Results
 
-Read-only result queries work on a closed project; when the project is open in CST they
-read it through the running instance automatically. Tools that export through the live
-modeler (`result list fields`, `result clear`, `result export field/farfield/touchstone/voltage`,
-`result get 2d`) require the project to be open in CST.
+The result group has five commands: `result list` (discover), `result get` (read as
+JSON), `result export` (CST ASCII / far-field-source / Touchstone files), `result runs`
+(run IDs and parameter combinations) and `result clear` (delete results).
+
+1D results (`1D Results\...`) are read from the project file; when the project is open in
+CST they are read through the running instance automatically. 2D/3D field nodes,
+far-field monitors and the live half of `result list` go through the running CST
+instance (its result tree and ASCIIExport), so they require the project to be open in
+CST.
 
 ```shell
-cst-cli result list runs --project-path D:/work/patch.cst
-cst-cli result list sparams --project-path D:/work/patch.cst
+# Discover: 1D items from the project file + field/far-field nodes from the live tree
+cst-cli result list --project-path D:/work/patch.cst
+cst-cli result list --project-path D:/work/patch.cst --result-path "1D Results\S-Parameters"
+cst-cli result list --project-path D:/work/patch.cst --kind farfield
 
-# Export by port selectors or by exact result_tree path
-cst-cli result export sparams --project-path D:/work/patch.cst \
-  --excitation-port 1 --response-port 1 --output D:/work/s11.json
-cst-cli result get 1d --project-path D:/work/patch.cst \
-  --result-path "1D Results\S-Parameters\S1,1" --output D:/work/s11_raw.json
-cst-cli result export touchstone --project-path D:/work/patch.cst \
-  --output D:/work/patch.s2p --impedance 50
+# Read: the kind is picked from the path branch
+cst-cli result get --project-path D:/work/patch.cst \
+  --result-path "1D Results\S-Parameters\S1,1" --output D:/work/s11.json
+cst-cli result get --project-path D:/work/patch.cst \
+  --result-path "Farfields\farfield (f=4.2) [1]" --quantity realized_gain --output D:/work/ff_4p2.json
+cst-cli result get --project-path D:/work/patch.cst \
+  --result-path "2D/3D Results\E-Field\e-field (f=5) [1]"
 
-# The commands below need the project open in CST
-cst-cli result list fields --project-path D:/work/patch.cst
-cst-cli result export farfield --project-path D:/work/patch.cst \
-  --kind grid --monitor farfield --output D:/work/farfield.csv
-cst-cli result export voltage --project-path D:/work/patch.cst \
-  --result-path "1D Results\Port Signals\Port1\v1" --output D:/work/v1.txt
+# Export through CST's exporters (project must be open in CST)
+cst-cli result export --project-path D:/work/patch.cst \
+  --result-path "Farfields\farfield (f=4.2) [1]" --quantity realized_gain --output D:/work/ff.csv
+cst-cli result export --project-path D:/work/patch.cst \
+  --result-path "2D/3D Results\E-Field\e-field (f=5) [1]" --file-format ascii --output D:/work/e.txt
+cst-cli result export --project-path D:/work/patch.cst \
+  --file-format touchstone --output D:/work/patch.s2p --impedance 50 --num-samples 401
+
+# Runs, parameters and cleanup
+cst-cli result runs --project-path D:/work/patch.cst
+cst-cli result runs --project-path D:/work/patch.cst --run-id 1
 cst-cli result clear --project-path D:/work/patch.cst
 ```
 
-Other result commands: `list subprojects`, `list items`, `get 2d`, `show-parameters`,
-`export field` (`--quantity` selects the field quantity). Exact tree paths come from the
-`result list ...` commands.
+`result get --output` writes the same `{"status": "success", "data": {...}}` document the
+CLI prints. On a 1D curve it returns `xdata`/`ydata`; on a 2D/3D field node it returns
+numeric `rows`; on a far-field monitor it returns `columns`, `theta_deg`, `phi_deg` and
+`rows`. Exact tree paths come from `result list`. A relative `--output` path (on
+`result get` and `result export` alike) is resolved against the project directory, the
+folder that contains the `.cst` file.
 
 ## Batch pipeline
 

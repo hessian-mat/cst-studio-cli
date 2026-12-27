@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import csv
+import json
 import tempfile
 import uuid
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
 from ..core import cst as cst_core
 from ..core import results as results_core
@@ -24,151 +25,94 @@ class OfflineResultInput(ProjectInput):
     )
 
 
-class ResultListSubprojectsInput(ProjectInput):
-    pass
-
-
-class ResultListRunsInput(OfflineResultInput):
+class ResultListInput(OfflineResultInput):
     result_path: str | None = Field(
         default=None,
-        description="Optional result tree path; omit to list every run ID in the module.",
+        description=(
+            "Optional result tree path prefix filter, e.g. '1D Results\\S-Parameters' "
+            "or 'Farfields'."
+        ),
+    )
+    kind: Literal["curve", "field", "farfield"] | None = Field(
+        default=None,
+        description="Optional result kind filter: curve (1D), field (2D/3D), farfield.",
     )
 
 
-class ResultListItemsInput(OfflineResultInput):
-    result_path: str | None = Field(
-        default=None, description="Optional result tree path prefix filter."
-    )
-    filter: Literal["0d_1d"] | None = Field(
-        default=None, description="Optional CST result-tree filter."
-    )
-
-
-class ResultListSparamsInput(OfflineResultInput):
-    pass
-
-
-class ResultListFieldsInput(OfflineResultInput):
-    pass
-
-
-class ResultGet1DInput(OfflineResultInput):
+class ResultGetInput(OfflineResultInput):
     result_path: str = Field(
         min_length=1,
-        description="Exact result tree path (e.g. '1D Results\\S-Parameters\\S1,1').",
+        description=(
+            "Exact result tree path: '1D Results\\...' (curve), '2D/3D Results\\...' "
+            "(field node) or 'Farfields\\...' (far-field monitor or cut)."
+        ),
     )
-    run_id: int = Field(default=0, ge=0, description="Result run ID.")
-    load_impedances: bool = Field(default=True, description="Load reference impedance data.")
+    run_id: int = Field(default=0, ge=0, description="Result run ID for 1D curve items.")
     max_points: int | None = Field(
-        default=None, ge=0, description="Cap the returned samples (0 = all)."
+        default=None,
+        ge=0,
+        description="Cap the returned samples for 1D curve items (0 = all).",
+    )
+    quantity: Literal["realized_gain", "gain", "directivity"] | None = Field(
+        default=None,
+        description="Plot quantity for far-field monitors (default realized_gain).",
     )
     output: str | None = Field(
-        default=None, description="Optional JSON output file path (.json)."
+        default=None,
+        description=(
+            "Optional JSON output file path (.json); the file holds the standard "
+            "{status, data} document."
+        ),
     )
 
+    @model_validator(mode="after")
+    def _check_kind(self) -> "ResultGetInput":
+        path = _normalize_path(self.result_path)
+        kind = _classify(path)[1]
+        is_monitor = kind == "farfield" and len(path.split("\\")) == 2
+        if kind != "curve":
+            if self.run_id != 0:
+                raise ValueError("run_id only applies to 1D curve results")
+            if self.max_points is not None:
+                raise ValueError("max_points only applies to 1D curve results")
+            if self.module_type != "3d" or self.subproject is not None:
+                raise ValueError("module_type/subproject only apply to 1D curve results")
+        if self.quantity is not None and not is_monitor:
+            raise ValueError("quantity only applies to far-field monitors")
+        return self
 
-class ResultGet2DInput(OfflineResultInput):
-    result_path: str = Field(min_length=1, description="Exact 2D result tree path.")
-    output: str | None = Field(
-        default=None, description="Optional JSON output file path (.json)."
-    )
 
-
-class ResultShowParametersInput(OfflineResultInput):
-    run_id: int = Field(default=0, ge=0, description="Result run ID.")
-
-
-class ResultExportSparamsInput(OfflineResultInput):
-    output: str = Field(min_length=1, description="Output JSON file path (.json).")
-    run_id: int = Field(default=0, ge=0, description="Result run ID.")
+class ResultRunsInput(OfflineResultInput):
     result_path: str | None = Field(
-        default=None, description="Exact saved S-parameter result path."
+        default=None,
+        description=(
+            "Optional result tree path to list run IDs for; omit for every run ID in "
+            "the module."
+        ),
     )
-    response_port: int | None = Field(
-        default=None, ge=1, description="Response port number."
-    )
-    excitation_port: int | None = Field(
-        default=None, ge=1, description="Excitation port number."
+    run_id: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional run ID to read the parameter combination for.",
     )
 
-    @model_validator(mode="after")
-    def _check_selectors(self) -> "ResultExportSparamsInput":
-        if not self.result_path and (
-            self.response_port is None or self.excitation_port is None
-        ):
-            raise ValueError(
-                "provide result_path or both response_port and excitation_port"
-            )
-        return self
 
-
-class ResultExportTouchstoneInput(ProjectInput):
-    output: str = Field(min_length=1, description="Output Touchstone file path.")
-    impedance: float = Field(default=50.0, gt=0, description="Reference impedance in ohms.")
-    parameter_type: Literal["S", "Y", "Z"] = Field(
-        default="S", description="Parameter type to export."
-    )
-    file_format: Literal["RI", "MA", "DB"] = Field(
-        default="RI", description="Touchstone data format."
-    )
-    frequency_range: Literal["full", "limited"] = Field(
-        default="full",
-        description="Frequency range selector: full, or limited (requires f_min and f_max).",
-    )
-    f_min: Dimension | None = Field(
-        default=None, description="Lower frequency limit for frequency_range='limited'."
-    )
-    f_max: Dimension | None = Field(
-        default=None, description="Upper frequency limit for frequency_range='limited'."
-    )
-    renormalize: bool = Field(default=False, description="Renormalize to the impedance.")
-    use_ar_results: bool = Field(default=False, description="Use AR results.")
-    num_samples: int = Field(default=0, ge=0, description="Number of samples (0 = all).")
-
-    @model_validator(mode="after")
-    def _check_frequency_range(self) -> "ResultExportTouchstoneInput":
-        if self.frequency_range == "limited":
-            if self.f_min is None or self.f_max is None:
-                raise ValueError(
-                    "frequency_range='limited' requires both f_min and f_max"
-                )
-            if self.num_samples < 1:
-                raise ValueError(
-                    "frequency_range='limited' requires num_samples >= 1 "
-                )
-            try:
-                low = float(self.f_min)
-                high = float(self.f_max)
-            except (TypeError, ValueError):
-                return self
-            if low <= 0 or high <= 0 or low >= high:
-                raise ValueError("f_min and f_max must be positive with f_min < f_max")
-        elif self.f_min is not None or self.f_max is not None:
-            raise ValueError("f_min/f_max are only valid with frequency_range='limited'")
-        return self
-
-
-_FIELD_QUANTITIES = {
-    "e-field": "e-field",
-    "e_field": "e-field",
-    "h-field": "h-field",
-    "h_field": "h-field",
-    "surface-current": "surface-current",
-    "surface_current": "surface-current",
-    "current-density": "current-density",
-    "current_density": "current-density",
-    "power-flow": "power-flow",
-    "power_flow": "power-flow",
-    "power-loss-density": "power-loss-density",
-    "power_loss_density": "power-loss-density",
-}
-
-
-class ResultExportFieldInput(ProjectInput):
-    result_path: str = Field(min_length=1, description="Exact 2D/3D field result tree path.")
+class ResultExportInput(ProjectInput):
     output: str = Field(min_length=1, description="Output file path.")
-    quantity: str = Field(
-        description="Field quantity: e-field, h-field, surface-current, current-density, power-flow, power-loss-density."
+    result_path: str | None = Field(
+        default=None,
+        description="Exact result tree path; required unless file_format='touchstone'.",
+    )
+    file_format: Literal["csv", "ascii", "ffs", "touchstone"] = Field(
+        default="csv",
+        description=(
+            "Export format: csv/ascii (CST ASCIIExport of the selected result node), "
+            "ffs (far-field source file) or touchstone (S/Y/Z parameters)."
+        ),
+    )
+    quantity: Literal["realized_gain", "gain", "directivity"] | None = Field(
+        default=None,
+        description="Plot quantity for far-field monitors (default realized_gain).",
     )
     mode: Literal["fixed_number", "fixed_width"] = Field(
         default="fixed_number", description="ASCIIExport sampling mode."
@@ -180,85 +124,163 @@ class ResultExportFieldInput(ProjectInput):
     subvolume: list[float] | None = Field(
         default=None, description="Optional subvolume xmin,xmax,ymin,ymax,zmin,zmax."
     )
-    file_format: Literal["ascii", "csv"] = Field(default="ascii", description="Export file type.")
-    csv_separator: str = Field(default=",", min_length=1, description="CSV separator.")
-
-    @field_validator("quantity", mode="before")
-    @classmethod
-    def _normalize_quantity(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            key = value.strip().lower()
-            if key in _FIELD_QUANTITIES:
-                return _FIELD_QUANTITIES[key]
-        raise ValueError(
-            "quantity must be one of: e-field, h-field, surface-current, "
-            "current-density, power-flow, power-loss-density"
-        )
+    impedance: float = Field(
+        default=50.0, gt=0, description="Reference impedance in ohms (touchstone)."
+    )
+    parameter_type: Literal["S", "Y", "Z"] = Field(
+        default="S", description="Parameter type (touchstone)."
+    )
+    touchstone_format: Literal["RI", "MA", "DB"] = Field(
+        default="RI", description="Touchstone data format (touchstone)."
+    )
+    frequency_range: Literal["full", "limited"] = Field(
+        default="full",
+        description="Frequency range (touchstone): full, or limited (requires f_min/f_max).",
+    )
+    f_min: Dimension | None = Field(
+        default=None, description="Lower frequency limit for frequency_range='limited'."
+    )
+    f_max: Dimension | None = Field(
+        default=None, description="Upper frequency limit for frequency_range='limited'."
+    )
+    renormalize: bool = Field(
+        default=False, description="Renormalize to the impedance (touchstone)."
+    )
+    use_ar_results: bool = Field(default=False, description="Use AR results (touchstone).")
+    num_samples: int = Field(
+        default=0, ge=0, description="Number of samples, 0 = all (touchstone)."
+    )
 
     @model_validator(mode="after")
-    def _check_subvolume(self) -> "ResultExportFieldInput":
+    def _check_subvolume(self) -> "ResultExportInput":
         if self.subvolume is not None:
             if len(self.subvolume) != 6:
-                raise ValueError(
-                    "subvolume must contain xmin,xmax,ymin,ymax,zmin,zmax"
-                )
+                raise ValueError("subvolume must contain xmin,xmax,ymin,ymax,zmin,zmax")
             values = self.subvolume
             if not (
                 values[0] < values[1]
                 and values[2] < values[3]
                 and values[4] < values[5]
             ):
-                raise ValueError(
-                    "subvolume min must be smaller than max on every axis"
-                )
+                raise ValueError("subvolume min must be smaller than max on every axis")
         return self
 
-
-class ResultExportVoltageInput(ProjectInput):
-    result_path: str = Field(min_length=1, description="Exact 0D/1D voltage result tree path.")
-    output: str = Field(min_length=1, description="Output file path.")
-    file_format: Literal["ascii", "csv"] = Field(default="ascii", description="Export file type.")
-
-
-class ResultExportFarfieldInput(ProjectInput):
-    kind: Literal["cut", "grid"] = Field(
-        default="grid", description="Farfield export kind: cut or grid."
-    )
-    output: str = Field(min_length=1, description="Output file path.")
-    result_path: str | None = Field(
-        default=None,
-        description="Exact Farfields tree path [required for kind='cut'].",
-    )
-    monitor: str | None = Field(
-        default=None,
-        description="Farfield monitor name under Farfields for grid export",
-    )
-    quantity: Literal["realized_gain", "gain", "directivity"] = Field(
-        default="realized_gain", description="Plot quantity for grid export."
-    )
-    file_format: Literal["csv", "ffs"] = Field(
-        default="csv", description="Grid export format: csv (ASCIIExport) or ffs (source file)."
-    )
+    @model_validator(mode="after")
+    def _check_frequency_range(self) -> "ResultExportInput":
+        if self.frequency_range == "limited":
+            if self.f_min is None or self.f_max is None:
+                raise ValueError("frequency_range='limited' requires both f_min and f_max")
+            if self.num_samples < 1:
+                raise ValueError("frequency_range='limited' requires num_samples >= 1")
+            try:
+                low = float(self.f_min)
+                high = float(self.f_max)
+            except (TypeError, ValueError):
+                return self
+            if low <= 0 or high <= 0 or low >= high:
+                raise ValueError("f_min and f_max must be positive with f_min < f_max")
+        elif self.f_min is not None or self.f_max is not None:
+            raise ValueError("f_min/f_max are only valid with frequency_range='limited'")
+        return self
 
     @model_validator(mode="after")
-    def _check_kind(self) -> "ResultExportFarfieldInput":
-        if self.kind == "cut":
-            if not self.result_path:
+    def _check_selection(self) -> "ResultExportInput":
+        sampling_used = (
+            self.mode != "fixed_number"
+            or self.step_x is not None
+            or self.step_y is not None
+            or self.step_z is not None
+            or self.point_file is not None
+            or self.subvolume is not None
+        )
+        touchstone_used = (
+            self.impedance != 50.0
+            or self.parameter_type != "S"
+            or self.touchstone_format != "RI"
+            or self.frequency_range != "full"
+            or self.f_min is not None
+            or self.f_max is not None
+            or self.renormalize
+            or self.use_ar_results
+            or self.num_samples != 0
+        )
+        if self.file_format == "touchstone":
+            if self.result_path:
+                raise ValueError("result_path is not used with file_format='touchstone'")
+            if sampling_used or self.quantity is not None:
                 raise ValueError(
-                    "result_path is required for kind='cut' and must start with 'Farfields\\Farfield Cuts\\'"
+                    "sampling options and quantity are not used with "
+                    "file_format='touchstone'"
                 )
-            normalized = self.result_path.replace("/", "\\")
-            if not normalized.lower().startswith("farfields\\farfield cuts\\"):
-                raise ValueError(
-                    "result_path must point to a Farfield Cut node under 'Farfields\\Farfield Cuts\\'"
-                )
-        elif not self.result_path and not self.monitor:
-            raise ValueError("grid export requires result_path or monitor")
+            return self
+        if not self.result_path:
+            raise ValueError("result_path is required unless file_format='touchstone'")
+        if touchstone_used:
+            raise ValueError(
+                "impedance/parameter_type/touchstone_format/frequency_range/f_min/f_max/"
+                "renormalize/use_ar_results/num_samples require file_format='touchstone'"
+            )
+        path = _normalize_path(self.result_path)
+        kind = _classify(path)[1]
+        is_monitor = kind == "farfield" and len(path.split("\\")) == 2
+        if self.file_format == "ffs" and not is_monitor:
+            raise ValueError("file_format='ffs' is only valid for far-field monitor nodes")
+        if self.file_format == "ascii" and is_monitor:
+            raise ValueError("far-field monitors are exported as file_format='csv' or 'ffs'")
+        if sampling_used and kind == "farfield":
+            raise ValueError("sampling options only apply to 2D/3D field and 1D result nodes")
+        if self.quantity is not None and not (is_monitor and self.file_format == "csv"):
+            raise ValueError(
+                "quantity only applies to far-field monitor grid exports (file_format='csv')"
+            )
         return self
 
 
 class ResultClearInput(ProjectInput):
     pass
+
+
+_TOUCHSTONE_RANGE_MAP = {"full": "Full", "limited": "Limited"}
+_ASCII_MODE_MAP = {"fixed_number": "FixedNumber", "fixed_width": "FixedWidth"}
+_FARFIELD_QUANTITY_MAP = {
+    "realized_gain": "realized gain",
+    "gain": "gain",
+    "directivity": "directivity",
+}
+_FARFIELD_COLUMNS = [
+    "theta_deg",
+    "phi_deg",
+    "abs_value_db",
+    "abs_theta_db",
+    "phase_theta_deg",
+    "abs_phi_db",
+    "phase_phi_deg",
+    "axial_ratio_db",
+]
+
+
+def _normalize_path(result_path: str) -> str:
+    path = result_path.strip()
+    if path[:5].lower() == "2d/3d":
+        path = path[:5] + path[5:].replace("/", "\\")
+    else:
+        path = path.replace("/", "\\")
+    return path.strip("\\")
+
+
+def _classify(result_path: str) -> tuple[str, str]:
+    normalized = _normalize_path(result_path)
+    parts = normalized.split("\\")
+    head = parts[0].lower() if parts else ""
+    if head == "farfields":
+        return "farfields", "farfield"
+    if head == "2d/3d results":
+        if len(parts) > 1 and parts[1].lower() == "farfields":
+            return "farfields", "farfield"
+        return "2d3d", "field"
+    if head == "1d results":
+        return "1d", "curve"
+    return head.replace(" ", "-") or "other", "curve"
 
 
 def _output_path(output: str, project_path: str | None = None) -> Path:
@@ -274,16 +296,19 @@ def _prepare_output(output: str, project_path: str | None = None) -> Path:
     return target
 
 
-def _write_json_file(path: str, payload: dict[str, Any]) -> Path:
-    target = Path(path).expanduser()
+def _json_output_path(output: str, project_path: str | None = None) -> Path:
+    target = _output_path(output, project_path)
     if target.suffix.lower() != ".json":
         raise ValueError("output must end with .json")
-    target = target.resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
-    import json
+    return target
 
+
+def _write_json_document(path: str | Path, payload: dict[str, Any]) -> Path:
+    target = Path(path)
+    document = {"status": "success", "data": payload}
     target.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     return target
 
@@ -352,8 +377,8 @@ def _infer_field_kind(result_path: str) -> str | None:
     return None
 
 
-def _live_list_fields(args: ResultListFieldsInput, ctx: ToolContext) -> dict[str, Any]:
-    lines = [
+def _live_tree_query_lines() -> list[str]:
+    return [
         "On Error Resume Next",
         "Dim q() As String",
         "Dim qd() As Integer",
@@ -372,6 +397,9 @@ def _live_list_fields(args: ResultListFieldsInput, ctx: ToolContext) -> dict[str
         "tail = 0",
         "printed = 0",
         'q(tail) = "2D/3D Results"',
+        "qd(tail) = 0",
+        "tail = tail + 1",
+        'q(tail) = "Farfields"',
         "qd(tail) = 0",
         "tail = tail + 1",
         "Do While head < tail And printed < maxItems",
@@ -401,7 +429,10 @@ def _live_list_fields(args: ResultListFieldsInput, ctx: ToolContext) -> dict[str
         "  End If",
         "Loop",
     ]
-    rows = query_line(ctx, lines)
+
+
+def _live_tree_entries(ctx: ToolContext) -> list[dict[str, Any]]:
+    rows = query_line(ctx, _live_tree_query_lines())
     paths: list[str] = []
     for row in rows:
         depth, sep, path = row.strip("\r").partition("\t")
@@ -419,41 +450,104 @@ def _live_list_fields(args: ResultListFieldsInput, ctx: ToolContext) -> dict[str
         for path in paths
         if not any(other.startswith(path + "\\") for other in paths)
     ]
-    entries = [
-        {
-            "result_path": path,
-            "result_type": None,
-            "field_kind": _infer_field_kind(path),
-            "backing_files": [],
-        }
-        for path in leaves
-    ]
-    return {
-        "project_path": cst_core.abs_project_path(args.project_path),
-        "module_type": args.module_type,
-        "source": "live_tree_query",
-        "count": len(entries),
-        "results": entries,
-    }
+    entries: list[dict[str, Any]] = []
+    for path in leaves:
+        _, kind = _classify(path)
+        entries.append(
+            {
+                "result_path": path,
+                "kind": kind,
+                "field_kind": _infer_field_kind(path) if kind == "field" else None,
+                "source": "live_tree_query",
+            }
+        )
+    return entries
 
 
-_TOUCHSTONE_RANGE_MAP = {"full": "Full", "limited": "Limited"}
-_ASCII_MODE_MAP = {"fixed_number": "FixedNumber", "fixed_width": "FixedWidth"}
-_FARFIELD_QUANTITY_MAP = {
-    "realized_gain": "realized gain",
-    "gain": "gain",
-    "directivity": "directivity",
-}
+def _parse_numeric_table(text: str) -> tuple[list[str], list[list[Any]]]:
+    header: list[str] = []
+    rows: list[list[Any]] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if set(stripped) <= {"-", " "}:
+            continue
+        tokens = next(csv.reader([stripped])) if "," in stripped else stripped.split()
+        tokens = [token.strip() for token in tokens if token.strip() != ""]
+        try:
+            [float(token) for token in tokens]
+        except ValueError:
+            header.append(stripped)
+            continue
+        rows.append([to_scaler(token) for token in tokens])
+    return header, rows
 
 
-def _touchstone_vba(target: Path, args: ResultExportTouchstoneInput) -> str:
+def _farfield_grid_vba(tree: str, target: Path, quantity: str) -> str:
+    escaped_tree = vba_escape(tree, "result_path")
+    escaped_output = vba_escape(str(target), "output")
+    mode = _FARFIELD_QUANTITY_MAP[quantity]
+    return "\n".join(
+        [
+            f'If Not SelectTreeItem("{escaped_tree}") Then',
+            f'  Err.Raise vbObjectError + 1, , "Farfield tree item not found: {escaped_tree}"',
+            "End If",
+            "With FarfieldPlot",
+            '  .Plottype ("3d")',
+            f'  .SetPlotMode ("{mode}")',
+            "  .SetScaleLinear (False)",
+            "  .Plot",
+            "End With",
+            "With ASCIIExport",
+            "  .Reset",
+            f'  .FileName ("{escaped_output}")',
+            "  .Execute",
+            "End With",
+        ]
+    )
+
+
+def _farfield_source_vba(tree: str, target: Path) -> str:
+    escaped_tree = vba_escape(tree, "result_path")
+    escaped_output = vba_escape(str(target), "output")
+    return "\n".join(
+        [
+            f'If Not SelectTreeItem("{escaped_tree}") Then',
+            f'  Err.Raise vbObjectError + 1, , "Farfield tree item not found: {escaped_tree}"',
+            "End If",
+            "With FarfieldPlot",
+            '  .Plottype ("3d")',
+            "  .Plot",
+            f'  .ASCIIExportAsSource ("{escaped_output}")',
+            "End With",
+        ]
+    )
+
+
+def _farfield_cut_vba(tree: str, target: Path) -> str:
+    escaped_tree = vba_escape(tree, "result_path")
+    escaped_output = vba_escape(str(target), "output")
+    return "\n".join(
+        [
+            f'SelectTreeItem "{escaped_tree}"',
+            "With ASCIIExport",
+            "  .Reset",
+            f'  .FileName "{escaped_output}"',
+            "  .Execute",
+            "End With",
+        ]
+    )
+
+
+def _touchstone_vba(target: Path, args: ResultExportInput) -> str:
     lines = [
         "With TOUCHSTONE",
         "  .Reset",
         f"  .FileName ({vba_string_literal(str(target), 'output')})",
         f'  .Impedance ("{vba_number(args.impedance, "impedance")}")',
         f'  .ExportType ("{args.parameter_type}")',
-        f'  .Format ("{args.file_format}")',
+        f'  .Format ("{args.touchstone_format}")',
         f'  .FrequencyRange ("{_TOUCHSTONE_RANGE_MAP[args.frequency_range]}")',
     ]
     if args.frequency_range == "limited":
@@ -471,157 +565,13 @@ def _touchstone_vba(target: Path, args: ResultExportTouchstoneInput) -> str:
     return "\n".join(lines)
 
 
-def _farfield_vba(
-    args: ResultExportFarfieldInput, target: Path, tree: str
-) -> str:
-    escaped_tree = vba_escape(tree, "result_path")
-    escaped_output = vba_escape(str(target), "output")
-    if args.kind == "cut":
-        return "\n".join(
-            [
-                f'SelectTreeItem "{escaped_tree}"',
-                "With ASCIIExport",
-                "  .Reset",
-                f'  .FileName "{escaped_output}"',
-                "  .Execute",
-                "End With",
-            ]
-        )
-    lines = [
-        f'If Not SelectTreeItem("{escaped_tree}") Then',
-        f'  Err.Raise vbObjectError + 1, , "Farfield tree item not found: {escaped_tree}"',
-        "End If",
-    ]
-    if args.file_format == "ffs":
-        lines += [
-            "With FarfieldPlot",
-            '  .Plottype ("3d")',
-            "  .Plot",
-            f'  .ASCIIExportAsSource ("{escaped_output}")',
-            "End With",
-        ]
-    else:
-        mode = _FARFIELD_QUANTITY_MAP[args.quantity]
-        lines += [
-            "With FarfieldPlot",
-            '  .Plottype ("3d")',
-            f'  .SetPlotMode ("{mode}")',
-            "  .SetScaleLinear (False)",
-            "  .Plot",
-            "End With",
-            "With ASCIIExport",
-            "  .Reset",
-            f'  .FileName ("{escaped_output}")',
-            "  .Execute",
-            "End With",
-        ]
-    return "\n".join(lines)
-
-
-@tool(
-    path=("result", "list", "subprojects"),
-    description="List subprojects from a CST results project by explicit project_path.",
-)
-def result_list_subprojects(
-    args: ResultListSubprojectsInput, ctx: ToolContext
+def _live_table_payload(
+    args: ProjectInput, ctx: ToolContext, result_path: str, kind: str
 ) -> dict[str, Any]:
-    return results_core.list_subprojects(args.project_path)
-
-
-@tool(
-    path=("result", "list", "runs"),
-    description="List CST result run IDs from a project path.",
-)
-def result_list_runs(args: ResultListRunsInput, ctx: ToolContext) -> dict[str, Any]:
-    return results_core.list_runs(
-        args.project_path,
-        result_path=args.result_path,
-        module_type=args.module_type,
-        subproject=args.subproject,
-    )
-
-
-@tool(
-    path=("result", "list", "items"),
-    description="List result tree items from a project path.",
-)
-def result_list_items(args: ResultListItemsInput, ctx: ToolContext) -> dict[str, Any]:
-    return results_core.list_items(
-        args.project_path,
-        result_path=args.result_path,
-        tree_filter=("0D/1D" if args.filter == "0d_1d" else args.filter),
-        module_type=args.module_type,
-        subproject=args.subproject,
-    )
-
-
-@tool(
-    path=("result", "list", "sparams"),
-    description="List regular-port and Floquet S/Y/Z parameter result paths with their available run ids.",
-)
-def result_list_sparams(
-    args: ResultListSparamsInput, ctx: ToolContext
-) -> dict[str, Any]:
-    return results_core.list_sparams(
-        args.project_path,
-        module_type=args.module_type,
-        subproject=args.subproject,
-    )
-
-
-@tool(
-    path=("result", "list", "fields"),
-    description="List 2D/3D field result nodes from a results project with their official result type, field quantity and backing files.",
-)
-def result_list_fields(
-    args: ResultListFieldsInput, ctx: ToolContext
-) -> dict[str, Any]:
-    try:
-        return results_core.list_fields(
-            args.project_path,
-            module_type=args.module_type,
-            subproject=args.subproject,
-        )
-    except results_core.FieldResultsUnavailable:
-        return _live_list_fields(args, ctx)
-
-
-@tool(
-    path=("result", "get", "1d"),
-    description="Read a 0D/1D result item from a project path and return it as JSON.",
-)
-def result_get_1d(args: ResultGet1DInput, ctx: ToolContext) -> dict[str, Any]:
-    return results_core.get_1d(
-        args.project_path,
-        args.result_path,
-        run_id=args.run_id,
-        module_type=args.module_type,
-        load_impedances=args.load_impedances,
-        subproject=args.subproject,
-        max_points=args.max_points,
-        output=args.output,
-    )
-
-
-@tool(
-    path=("result", "get", "2d"),
-    description="Export a 2D result item to JSON from a project path.",
-)
-def result_get_2d(args: ResultGet2DInput, ctx: ToolContext) -> dict[str, Any]:
-    try:
-        return results_core.get_2d(
-            args.project_path,
-            args.result_path,
-            module_type=args.module_type,
-            subproject=args.subproject,
-            output=args.output,
-        )
-    except results_core.Result2DUnavailable:
-        pass
-    temp_csv = Path(tempfile.gettempdir()) / f"cst_result2d_{uuid.uuid4().hex}.csv"
+    temp_csv = Path(tempfile.gettempdir()) / f"cst_result_{uuid.uuid4().hex}.csv"
     try:
         code = ascii_export_vba(
-            args.result_path,
+            result_path,
             temp_csv,
             mode="FixedNumber",
             file_type="csv",
@@ -629,99 +579,206 @@ def result_get_2d(args: ResultGet2DInput, ctx: ToolContext) -> dict[str, Any]:
         )
         executed = execute_now(ctx, args.project_path, code, validate=True)
         if not temp_csv.is_file():
-            raise RuntimeError("CST did not produce the 2D ASCII export file")
-        rows: list[list[Any]] = []
-        for row in csv.reader(
-            temp_csv.read_text(encoding="utf-8", errors="replace").splitlines()
-        ):
-            rows.append(
-                [to_scaler(cell.strip()) if cell.strip() else None for cell in row]
-            )
-        payload: dict[str, Any] = {
-            "project_path": cst_core.abs_project_path(args.project_path),
-            "module_type": args.module_type,
-            "result_path": args.result_path,
-            "source": "live_ascii_export",
-            "rows": rows,
-            "row_count": len(rows),
-        }
-        if args.output:
-            target = _write_json_file(args.output, payload)
-            payload["output"] = str(target)
-        payload["entrypoint"] = executed["entrypoint"]
-        return payload
+            raise RuntimeError(f"CST did not produce an ASCII export for {result_path!r}")
+        text = temp_csv.read_text(encoding="utf-8", errors="replace")
     finally:
         try:
             temp_csv.unlink(missing_ok=True)
         except OSError:
             pass
-
-
-@tool(
-    path=("result", "show-parameters"),
-    description="Read the parameter combination for a result run ID.",
-)
-def result_show_parameters(
-    args: ResultShowParametersInput, ctx: ToolContext
-) -> dict[str, Any]:
-    return results_core.show_parameters(
-        args.project_path,
-        args.run_id,
-        module_type=args.module_type,
-        subproject=args.subproject,
-    )
-
-
-@tool(
-    path=("result", "export", "sparams"),
-    description="Export one saved S-parameter curve to JSON by exact result_path or by response/excitation port selectors.",
-)
-def result_export_sparams(
-    args: ResultExportSparamsInput, ctx: ToolContext
-) -> dict[str, Any]:
-    return results_core.export_sparams(
-        args.project_path,
-        args.output,
-        run_id=args.run_id,
-        result_path=args.result_path,
-        response_port=args.response_port,
-        excitation_port=args.excitation_port,
-        module_type=args.module_type,
-        subproject=args.subproject,
-    )
-
-
-@tool(
-    path=("result", "export", "touchstone"),
-    description="Export S/Y/Z parameters of an opened results project through CST's TOUCHSTONE export.",
-)
-def result_export_touchstone(
-    args: ResultExportTouchstoneInput, ctx: ToolContext
-) -> dict[str, Any]:
-    target = _prepare_output(args.output, args.project_path)
-    code = _touchstone_vba(target, args)
-    executed = execute_now(ctx, args.project_path, code, validate=True)
-    return {
+    header, rows = _parse_numeric_table(text)
+    payload: dict[str, Any] = {
         "project_path": cst_core.abs_project_path(args.project_path),
-        "output": str(target),
-        "impedance": args.impedance,
-        "parameter_type": args.parameter_type,
-        "file_format": args.file_format,
-        "frequency_range": args.frequency_range,
+        "kind": kind,
+        "result_path": result_path,
+        "source": "live_ascii_export",
+        "rows": rows,
+        "row_count": len(rows),
         "entrypoint": executed["entrypoint"],
     }
+    if header:
+        payload["header"] = header
+    return payload
+
+
+def _farfield_grid_payload(
+    args: ResultGetInput, ctx: ToolContext, result_path: str
+) -> dict[str, Any]:
+    quantity = args.quantity or "realized_gain"
+    temp_csv = Path(tempfile.gettempdir()) / f"cst_farfield_{uuid.uuid4().hex}.csv"
+    try:
+        code = _farfield_grid_vba(result_path, temp_csv, quantity)
+        executed = execute_now(ctx, args.project_path, code, validate=True)
+        if not temp_csv.is_file():
+            raise RuntimeError(f"CST did not export far-field data for {result_path!r}")
+        text = temp_csv.read_text(encoding="utf-8", errors="replace")
+    finally:
+        try:
+            temp_csv.unlink(missing_ok=True)
+        except OSError:
+            pass
+    header, rows = _parse_numeric_table(text)
+    thetas = sorted({row[0] for row in rows if len(row) >= 8})
+    phis = sorted({row[1] for row in rows if len(row) >= 8})
+    payload: dict[str, Any] = {
+        "project_path": cst_core.abs_project_path(args.project_path),
+        "kind": "farfield",
+        "result_path": result_path,
+        "source": "live_ascii_export",
+        "quantity": quantity,
+        "theta_deg": thetas,
+        "phi_deg": phis,
+        "columns": _FARFIELD_COLUMNS,
+        "rows": rows,
+        "row_count": len(rows),
+        "entrypoint": executed["entrypoint"],
+    }
+    if header:
+        payload["header"] = header
+    return payload
 
 
 @tool(
-    path=("result", "export", "field"),
-    description="Export an exact 2D/3D field result node through ASCIIExport; --quantity selects the field quantity.",
+    path=("result", "list"),
+    description=(
+        "List result tree items: 1D results read from the project file, plus 2D/3D "
+        "field and far-field nodes from the live CST result tree when the project is open."
+    ),
 )
-def result_export_field(
-    args: ResultExportFieldInput, ctx: ToolContext
-) -> dict[str, Any]:
-    target = _prepare_output(args.output)
+def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
+    one_d = results_core.list_items(
+        args.project_path,
+        module_type=args.module_type,
+        subproject=args.subproject,
+        run_ids=True,
+    )
+    entries: list[dict[str, Any]] = []
+    for item in one_d["items"]:
+        path = item["result_path"]
+        _, kind = _classify(path)
+        entries.append(
+            {
+                "result_path": path,
+                "kind": kind,
+                "field_kind": None,
+                "run_ids": item.get("run_ids", []),
+                "source": "cst.results",
+            }
+        )
+    live_error: str | None = None
+    try:
+        entries.extend(_live_tree_entries(ctx))
+    except Exception as exc:  # noqa: BLE001 - live tree query needs an open project
+        live_error = str(exc)
+    seen: set[str] = set()
+    merged: list[dict[str, Any]] = []
+    for entry in entries:
+        path = entry["result_path"]
+        if path in seen:
+            continue
+        seen.add(path)
+        merged.append(entry)
+    prefix = _normalize_path(args.result_path) if args.result_path else ""
+    if prefix:
+        merged = [
+            entry
+            for entry in merged
+            if entry["result_path"] == prefix
+            or entry["result_path"].startswith(prefix + "\\")
+        ]
+    if args.kind:
+        merged = [entry for entry in merged if entry["kind"] == args.kind]
+    merged.sort(key=lambda entry: entry["result_path"])
+    payload: dict[str, Any] = {
+        "project_path": cst_core.abs_project_path(args.project_path),
+        "result_path": args.result_path,
+        "kind": args.kind,
+        "count": len(merged),
+        "items": merged,
+    }
+    if live_error:
+        payload["live_tree_error"] = live_error
+    return payload
+
+
+@tool(
+    path=("result", "get"),
+    description=(
+        "Read one result item: 1D curves from the project file, 2D/3D field nodes and "
+        "far-field monitors through the live CST modeler."
+    ),
+)
+def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
+    path = _normalize_path(args.result_path)
+    _, kind = _classify(path)
+    if kind == "curve":
+        payload = results_core.get_1d(
+            args.project_path,
+            path,
+            run_id=args.run_id,
+            module_type=args.module_type,
+            subproject=args.subproject,
+            max_points=args.max_points,
+        )
+        payload["kind"] = "curve"
+    elif kind == "farfield" and path.count("\\") == 1:
+        payload = _farfield_grid_payload(args, ctx, path)
+    else:
+        payload = _live_table_payload(args, ctx, path, kind)
+    if args.output:
+        target = _json_output_path(args.output, args.project_path)
+        payload["output"] = str(target)
+        _write_json_document(target, payload)
+    return payload
+
+
+@tool(
+    path=("result", "export"),
+    description=(
+        "Export a result item through CST's exporters: csv/ascii (ASCIIExport of the "
+        "selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters)."
+    ),
+)
+def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
+    target = _prepare_output(args.output, args.project_path)
+    if args.file_format == "touchstone":
+        code = _touchstone_vba(target, args)
+        executed = execute_now(ctx, args.project_path, code, validate=True)
+        return {
+            "project_path": cst_core.abs_project_path(args.project_path),
+            "file_format": "touchstone",
+            "output": str(target),
+            "impedance": args.impedance,
+            "parameter_type": args.parameter_type,
+            "touchstone_format": args.touchstone_format,
+            "frequency_range": args.frequency_range,
+            "entrypoint": executed["entrypoint"],
+        }
+    path = _normalize_path(str(args.result_path))
+    _, kind = _classify(path)
+    if kind == "farfield":
+        is_monitor = path.count("\\") == 1
+        if args.file_format == "ffs":
+            code = _farfield_source_vba(path, target)
+        elif is_monitor:
+            code = _farfield_grid_vba(path, target, args.quantity or "realized_gain")
+        else:
+            code = _farfield_cut_vba(path, target)
+        executed = execute_now(ctx, args.project_path, code, validate=True)
+        payload: dict[str, Any] = {
+            "project_path": cst_core.abs_project_path(args.project_path),
+            "file_format": args.file_format,
+            "kind": kind,
+            "result_path": path,
+            "output": str(target),
+            "entrypoint": executed["entrypoint"],
+        }
+        if is_monitor and args.file_format == "csv":
+            payload["quantity"] = args.quantity or "realized_gain"
+        return payload
+    file_type = "csv" if args.file_format == "csv" else "ascii"
     code = ascii_export_vba(
-        args.result_path,
+        path,
         target,
         mode=_ASCII_MODE_MAP[args.mode],
         step_x=args.step_x,
@@ -729,77 +786,51 @@ def result_export_field(
         step_z=args.step_z,
         point_file=args.point_file,
         subvolume=args.subvolume,
-        file_type=args.file_format,
-        csv_separator=args.csv_separator,
+        file_type=file_type,
     )
     executed = execute_now(ctx, args.project_path, code, validate=True)
     return {
         "project_path": cst_core.abs_project_path(args.project_path),
-        "result_path": args.result_path,
-        "output": str(target),
-        "quantity": args.quantity,
         "file_format": args.file_format,
+        "kind": kind,
+        "result_path": path,
+        "output": str(target),
         "entrypoint": executed["entrypoint"],
     }
 
 
 @tool(
-    path=("result", "export", "voltage"),
-    description="Export an existing voltage result by its exact full 0D/1D ResultTree path through ASCIIExport.",
+    path=("result", "runs"),
+    description=(
+        "List result run IDs and subprojects of a project; with --run-id also return "
+        "that run's parameter combination."
+    ),
 )
-def result_export_voltage(
-    args: ResultExportVoltageInput, ctx: ToolContext
-) -> dict[str, Any]:
-    target = _prepare_output(args.output)
-    code = ascii_export_vba(
-        args.result_path,
-        target,
-        mode="FixedNumber",
-        file_type=args.file_format,
-        csv_separator=",",
+def result_runs(args: ResultRunsInput, ctx: ToolContext) -> dict[str, Any]:
+    runs = results_core.list_runs(
+        args.project_path,
+        result_path=args.result_path,
+        module_type=args.module_type,
+        subproject=args.subproject,
     )
-    executed = execute_now(ctx, args.project_path, code, validate=True)
-    return {
-        "project_path": cst_core.abs_project_path(args.project_path),
-        "result_path": args.result_path,
-        "output": str(target),
-        "file_format": args.file_format,
-        "entrypoint": executed["entrypoint"],
-    }
-
-
-@tool(
-    path=("result", "export", "farfield"),
-    description="Export farfield data; --kind selects cut or grid export.",
-)
-def result_export_farfield(
-    args: ResultExportFarfieldInput, ctx: ToolContext
-) -> dict[str, Any]:
-    if args.kind == "cut":
-        tree = str(args.result_path)
-    else:
-        if args.result_path:
-            tree = args.result_path
-        else:
-            monitor = str(args.monitor)
-            tree = (
-                monitor
-                if monitor.lower().startswith("farfields\\")
-                else f"Farfields\\{monitor}"
-            )
-    target = _prepare_output(args.output)
-    code = _farfield_vba(args, target, tree)
-    executed = execute_now(ctx, args.project_path, code, validate=True)
+    subprojects = results_core.list_subprojects(args.project_path)
     payload: dict[str, Any] = {
-        "project_path": cst_core.abs_project_path(args.project_path),
-        "kind": args.kind,
-        "result_path": tree,
-        "output": str(target),
-        "entrypoint": executed["entrypoint"],
+        "project_path": runs["project_path"],
+        "module_type": runs["module_type"],
+        "result_path": args.result_path,
+        "count": runs["count"],
+        "run_ids": runs["run_ids"],
+        "subprojects": subprojects["subprojects"],
     }
-    if args.kind == "grid":
-        payload["quantity"] = args.quantity
-        payload["file_format"] = args.file_format
+    if args.run_id is not None:
+        params = results_core.show_parameters(
+            args.project_path,
+            args.run_id,
+            module_type=args.module_type,
+            subproject=args.subproject,
+        )
+        payload["run_id"] = args.run_id
+        payload["parameters"] = params["parameters"]
     return payload
 
 
@@ -819,32 +850,14 @@ def result_clear(args: ResultClearInput, ctx: ToolContext) -> dict[str, Any]:
 __all__ = [
     "OfflineResultInput",
     "ResultClearInput",
-    "ResultExportFarfieldInput",
-    "ResultExportFieldInput",
-    "ResultExportSparamsInput",
-    "ResultExportTouchstoneInput",
-    "ResultExportVoltageInput",
-    "ResultGet1DInput",
-    "ResultGet2DInput",
-    "ResultListFieldsInput",
-    "ResultListItemsInput",
-    "ResultListRunsInput",
-    "ResultListSparamsInput",
-    "ResultListSubprojectsInput",
-    "ResultShowParametersInput",
+    "ResultExportInput",
+    "ResultGetInput",
+    "ResultListInput",
+    "ResultRunsInput",
     "ascii_export_vba",
     "result_clear",
-    "result_export_farfield",
-    "result_export_field",
-    "result_export_sparams",
-    "result_export_touchstone",
-    "result_export_voltage",
-    "result_get_1d",
-    "result_get_2d",
-    "result_list_fields",
-    "result_list_items",
-    "result_list_runs",
-    "result_list_sparams",
-    "result_list_subprojects",
-    "result_show_parameters",
+    "result_export",
+    "result_get",
+    "result_list",
+    "result_runs",
 ]

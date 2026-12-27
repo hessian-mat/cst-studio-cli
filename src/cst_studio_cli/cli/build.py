@@ -48,7 +48,7 @@ NAMESPACE_HELP: dict[str, str] = {
     "parameter": "CST parameter reads and writes.",
     "port": "Waveguide, discrete, lumped and Floquet ports.",
     "project": "Project lifecycle and project-level settings.",
-    "result": "Result tree listing, 0D/1D reads and result exports.",
+    "result": "Result listing, reads and exports.",
     "python": "Execute Python inside the runtime process.",
     "session": "Attach to, detach from and inspect a CST session.",
     "simulation": "Start, stop, wait and inspect solver runs.",

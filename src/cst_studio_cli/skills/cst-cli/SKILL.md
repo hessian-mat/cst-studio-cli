@@ -36,7 +36,7 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 151 commands across 20 groups. The CLI describes itself; do
+`cst-cli` exposes 142 commands across 20 groups. The CLI describes itself; do
 not invent flags:
 
 ```bash
@@ -69,7 +69,7 @@ cst-cli boundary open-bc --project-path D:/work/patch.cst --enabled true
 cst-cli solver td --project-path D:/work/patch.cst
 cst-cli simulation start --project-path D:/work/patch.cst
 cst-cli simulation wait --project-path D:/work/patch.cst
-cst-cli result list sparams --project-path D:/work/patch.cst
+cst-cli result list --project-path D:/work/patch.cst
 ```
 
 Group overview: `project` (lifecycle, units, frequency, settings), `geometry`
@@ -108,10 +108,11 @@ parameters first when you use them.
 ## Analyze results
 
 Use the `result` group rather than parsing CST files yourself:
-`result list items`, `result list sparams`, `result get 1d --result-path ...`,
-and `result export ... --output PATH` for far-field, field, Touchstone and
-voltage exports. Frequencies come from `cst-cli project frequency`. Ask before
-overwriting an existing export.
+`result list` (discover items), `result get --result-path ...` (read any item as
+JSON), `result export --result-path ... --output PATH` (ASCII, far-field source or
+Touchstone files), `result runs` (run IDs, parameter combinations) and `result clear`.
+2D/3D field nodes and far-field monitors need the project open in CST. Frequencies come
+from `cst-cli project frequency`. Ask before overwriting an existing export.
 
 ## Rules that prevent mistakes
 

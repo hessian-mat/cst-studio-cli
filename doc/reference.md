@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 151 commands across 20 groups. Every command accepts the
+`cst-cli` exposes 142 commands across 20 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -29,7 +29,7 @@ geometry-create-brick`).
 | [`port`](#port) | 8 | Waveguide, discrete, lumped and Floquet ports. |
 | [`project`](#project) | 17 | Project lifecycle and project-level settings. |
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
-| [`result`](#result) | 14 | Result tree listing, 0D/1D reads and result exports. |
+| [`result`](#result) | 5 | Result listing, reads and exports. |
 | [`session`](#session) | 3 | Attach to, detach from and inspect a CST session. |
 | [`simulation`](#simulation) | 6 | Start, stop, wait and inspect solver runs. |
 | [`skills`](#skills) | 6 | Install and manage the cst-cli agent skill for AI agent harnesses. |
@@ -1529,24 +1529,15 @@ Execute Python in the CLI process with the CST Python packages available.
 
 ## result
 
-Result tree listing, 0D/1D reads and result exports.
+Result listing, reads and exports.
 
 | Command | Description |
 | --- | --- |
 | `result clear` | Delete simulation results from the current CST project. |
-| `result export farfield` | Export farfield data; --kind selects cut or grid export. |
-| `result export field` | Export an exact 2D/3D field result node through ASCIIExport; --quantity selects the field quantity. |
-| `result export sparams` | Export one saved S-parameter curve to JSON by exact result_path or by response/excitation port selectors. |
-| `result export touchstone` | Export S/Y/Z parameters of an opened results project through CST's TOUCHSTONE export. |
-| `result export voltage` | Export an existing voltage result by its exact full 0D/1D ResultTree path through ASCIIExport. |
-| `result get 1d` | Read a 0D/1D result item from a project path and return it as JSON. |
-| `result get 2d` | Export a 2D result item to JSON from a project path. |
-| `result list fields` | List 2D/3D field result nodes from a results project with their official result type, field quantity and backing files. |
-| `result list items` | List result tree items from a project path. |
-| `result list runs` | List CST result run IDs from a project path. |
-| `result list sparams` | List regular-port and Floquet S/Y/Z parameter result paths with their available run ids. |
-| `result list subprojects` | List subprojects from a CST results project by explicit project_path. |
-| `result show-parameters` | Read the parameter combination for a result run ID. |
+| `result export` | Export a result item through CST's exporters: csv/ascii (ASCIIExport of the selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters). |
+| `result get` | Read one result item: 1D curves from the project file, 2D/3D field nodes and far-field monitors through the live CST modeler. |
+| `result list` | List result tree items: 1D results read from the project file, plus 2D/3D field and far-field nodes from the live CST result tree when the project is open. |
+| `result runs` | List result run IDs and subprojects of a project; with --run-id also return that run's parameter combination. |
 
 ### result clear
 
@@ -1556,171 +1547,71 @@ Delete simulation results from the current CST project.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 
-### result export farfield
+### result export
 
-Export farfield data; --kind selects cut or grid export.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--kind` | choice: cut, grid | "grid" | Farfield export kind: cut or grid. |
-| `--output` | str | required | Output file path. |
-| `--result-path` | str | - | Exact Farfields tree path [required for kind='cut']. |
-| `--monitor` | str | - | Farfield monitor name under Farfields for grid export |
-| `--quantity` | choice: realized_gain, gain, directivity | "realized_gain" | Plot quantity for grid export. |
-| `--file-format` | choice: csv, ffs | "csv" | Grid export format: csv (ASCIIExport) or ffs (source file). |
-
-### result export field
-
-Export an exact 2D/3D field result node through ASCIIExport; --quantity selects the field quantity.
+Export a result item through CST's exporters: csv/ascii (ASCIIExport of the selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters).
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--result-path` | str | required | Exact 2D/3D field result tree path. |
 | `--output` | str | required | Output file path. |
-| `--quantity` | str | required | Field quantity: e-field, h-field, surface-current, current-density, power-flow, power-loss-density. |
+| `--result-path` | str | - | Exact result tree path; required unless file_format='touchstone'. |
+| `--file-format` | choice: csv, ascii, ffs, touchstone | "csv" | Export format: csv/ascii (CST ASCIIExport of the selected result node), ffs (far-field source file) or touchstone (S/Y/Z parameters). |
+| `--quantity` | choice: realized_gain, gain, directivity | - | Plot quantity for far-field monitors (default realized_gain). |
 | `--mode` | choice: fixed_number, fixed_width | "fixed_number" | ASCIIExport sampling mode. |
 | `--step-x` | float | - | Sampling step along X. |
 | `--step-y` | float | - | Sampling step along Y. |
 | `--step-z` | float | - | Sampling step along Z. |
 | `--point-file` | str | - | Optional point-list file. |
 | `--subvolume` | list[float] | - | Optional subvolume xmin,xmax,ymin,ymax,zmin,zmax. |
-| `--file-format` | choice: ascii, csv | "ascii" | Export file type. |
-| `--csv-separator` | str | "," | CSV separator. |
-
-### result export sparams
-
-Export one saved S-parameter curve to JSON by exact result_path or by response/excitation port selectors.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
-| `--subproject` | str | - | Optional subproject tree path to load. |
-| `--output` | str | required | Output JSON file path (.json). |
-| `--run-id` | int | 0 | Result run ID. |
-| `--result-path` | str | - | Exact saved S-parameter result path. |
-| `--response-port` | int | - | Response port number. |
-| `--excitation-port` | int | - | Excitation port number. |
-
-### result export touchstone
-
-Export S/Y/Z parameters of an opened results project through CST's TOUCHSTONE export.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--output` | str | required | Output Touchstone file path. |
-| `--impedance` | float | 50.0 | Reference impedance in ohms. |
-| `--parameter-type` | choice: S, Y, Z | "S" | Parameter type to export. |
-| `--file-format` | choice: RI, MA, DB | "RI" | Touchstone data format. |
-| `--frequency-range` | choice: full, limited | "full" | Frequency range selector: full, or limited (requires f_min and f_max). |
+| `--impedance` | float | 50.0 | Reference impedance in ohms (touchstone). |
+| `--parameter-type` | choice: S, Y, Z | "S" | Parameter type (touchstone). |
+| `--touchstone-format` | choice: RI, MA, DB | "RI" | Touchstone data format (touchstone). |
+| `--frequency-range` | choice: full, limited | "full" | Frequency range (touchstone): full, or limited (requires f_min/f_max). |
 | `--f-min` | number or expression | - | Lower frequency limit for frequency_range='limited'. |
 | `--f-max` | number or expression | - | Upper frequency limit for frequency_range='limited'. |
-| `--renormalize` | bool | false | Renormalize to the impedance. |
-| `--use-ar-results` | bool | false | Use AR results. |
-| `--num-samples` | int | 0 | Number of samples (0 = all). |
+| `--renormalize` | bool | false | Renormalize to the impedance (touchstone). |
+| `--use-ar-results` | bool | false | Use AR results (touchstone). |
+| `--num-samples` | int | 0 | Number of samples, 0 = all (touchstone). |
 
-### result export voltage
+### result get
 
-Export an existing voltage result by its exact full 0D/1D ResultTree path through ASCIIExport.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--result-path` | str | required | Exact 0D/1D voltage result tree path. |
-| `--output` | str | required | Output file path. |
-| `--file-format` | choice: ascii, csv | "ascii" | Export file type. |
-
-### result get 1d
-
-Read a 0D/1D result item from a project path and return it as JSON.
+Read one result item: 1D curves from the project file, 2D/3D field nodes and far-field monitors through the live CST modeler.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--result-path` | str | required | Exact result tree path (e.g. '1D Results\S-Parameters\S1,1'). |
-| `--run-id` | int | 0 | Result run ID. |
-| `--load-impedances` | bool | true | Load reference impedance data. |
-| `--max-points` | int | - | Cap the returned samples (0 = all). |
-| `--output` | str | - | Optional JSON output file path (.json). |
+| `--result-path` | str | required | Exact result tree path: '1D Results\...' (curve), '2D/3D Results\...' (field node) or 'Farfields\...' (far-field monitor or cut). |
+| `--run-id` | int | 0 | Result run ID for 1D curve items. |
+| `--max-points` | int | - | Cap the returned samples for 1D curve items (0 = all). |
+| `--quantity` | choice: realized_gain, gain, directivity | - | Plot quantity for far-field monitors (default realized_gain). |
+| `--output` | str | - | Optional JSON output file path (.json); the file holds the standard {status, data} document. |
 
-### result get 2d
+### result list
 
-Export a 2D result item to JSON from a project path.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
-| `--subproject` | str | - | Optional subproject tree path to load. |
-| `--result-path` | str | required | Exact 2D result tree path. |
-| `--output` | str | - | Optional JSON output file path (.json). |
-
-### result list fields
-
-List 2D/3D field result nodes from a results project with their official result type, field quantity and backing files.
+List result tree items: 1D results read from the project file, plus 2D/3D field and far-field nodes from the live CST result tree when the project is open.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
+| `--result-path` | str | - | Optional result tree path prefix filter, e.g. '1D Results\S-Parameters' or 'Farfields'. |
+| `--kind` | choice: curve, field, farfield | - | Optional result kind filter: curve (1D), field (2D/3D), farfield. |
 
-### result list items
+### result runs
 
-List result tree items from a project path.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
-| `--subproject` | str | - | Optional subproject tree path to load. |
-| `--result-path` | str | - | Optional result tree path prefix filter. |
-| `--filter` | choice: 0d_1d | - | Optional CST result-tree filter. |
-
-### result list runs
-
-List CST result run IDs from a project path.
+List result run IDs and subprojects of a project; with --run-id also return that run's parameter combination.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--result-path` | str | - | Optional result tree path; omit to list every run ID in the module. |
-
-### result list sparams
-
-List regular-port and Floquet S/Y/Z parameter result paths with their available run ids.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
-| `--subproject` | str | - | Optional subproject tree path to load. |
-
-### result list subprojects
-
-List subprojects from a CST results project by explicit project_path.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-
-### result show-parameters
-
-Read the parameter combination for a result run ID.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
-| `--subproject` | str | - | Optional subproject tree path to load. |
-| `--run-id` | int | 0 | Result run ID. |
+| `--result-path` | str | - | Optional result tree path to list run IDs for; omit for every run ID in the module. |
+| `--run-id` | int | - | Optional run ID to read the parameter combination for. |
 
 ## session
 
