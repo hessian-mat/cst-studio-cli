@@ -195,10 +195,10 @@ or the timeout expires. Solver configuration is also available per solver type:
 
 ## Results
 
-Read-only result queries work on a closed project. Tools that export through the live
+Read-only result queries work on a closed project; when the project is open in CST they
+read it through the running instance automatically. Tools that export through the live
 modeler (`result list fields`, `result clear`, `result export field/farfield/touchstone/voltage`,
-`result get 2d`) require the project to be open in CST; pass `--allow-interactive true` where
-the flag exists.
+`result get 2d`) require the project to be open in CST.
 
 ```shell
 cst-cli result list runs --project-path D:/work/patch.cst
@@ -213,7 +213,7 @@ cst-cli result export touchstone --project-path D:/work/patch.cst \
   --output D:/work/patch.s2p --impedance 50
 
 # The commands below need the project open in CST
-cst-cli result list fields --project-path D:/work/patch.cst --allow-interactive true
+cst-cli result list fields --project-path D:/work/patch.cst
 cst-cli result export farfield --project-path D:/work/patch.cst \
   --kind grid --monitor farfield --output D:/work/farfield.csv
 cst-cli result export voltage --project-path D:/work/patch.cst \

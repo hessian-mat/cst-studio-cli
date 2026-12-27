@@ -262,13 +262,13 @@ def test_result_list_subprojects_runs_items(monkeypatch, project_file: str) -> N
 
     result, _ = run_tool(
         "result list subprojects",
-        {"allow_interactive": True},
+        {},
         project_path=project_file,
     )
     assert result["count"] == 2
     assert result["subprojects"] == ["SubA", "SubB"]
     assert FakeProjectFile.last_path == str(Path(project_file).resolve())
-    assert FakeProjectFile.last_allow_interactive is True
+    assert FakeProjectFile.last_allow_interactive is False
 
     result, _ = run_tool("result list runs", {"result_path": "1D Results\\S-Parameters\\S1,1"}, project_path=project_file)
     assert result["run_ids"] == [0, 1]
@@ -678,23 +678,41 @@ def test_results_auto_enable_interactive_when_project_is_open(monkeypatch, tmp_p
                 )
             super().__init__(path, allow_interactive=allow_interactive)
 
-    cst_pkg = types.ModuleType("cst")
-    cst_pkg.__path__ = []  # type: ignore[attr-defined]
-    results_mod = types.ModuleType("cst.results")
-    results_mod.ProjectFile = InteractiveOnlyProject  # type: ignore[attr-defined]
-    cst_pkg.results = results_mod  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "cst", cst_pkg)
-    monkeypatch.setitem(sys.modules, "cst.results", results_mod)
-    monkeypatch.setattr(
-        results_core.install, "enable_cst_imports", lambda root=None: Path("/fake-cst-root")
-    )
-    monkeypatch.setattr(results_core, "_project_open_in_cst", lambda p: True)
+    def install(project_cls) -> None:
+        cst_pkg = types.ModuleType("cst")
+        cst_pkg.__path__ = []  # type: ignore[attr-defined]
+        results_mod = types.ModuleType("cst.results")
+        results_mod.ProjectFile = project_cls  # type: ignore[attr-defined]
+        cst_pkg.results = results_mod  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "cst", cst_pkg)
+        monkeypatch.setitem(sys.modules, "cst.results", results_mod)
+        monkeypatch.setattr(
+            results_core.install, "enable_cst_imports", lambda root=None: Path("/fake-cst-root")
+        )
+
+    install(InteractiveOnlyProject)
 
     result = results_core.list_subprojects(str(path))
     assert result["count"] == 2
     assert FakeProjectFile.last_allow_interactive is True
 
-    # When the project is not detected as open, give an actionable hint.
-    monkeypatch.setattr(results_core, "_project_open_in_cst", lambda p: False)
-    with pytest.raises(RuntimeError, match="--allow-interactive true"):
+    class AlwaysLockedProject(FakeProjectFile):
+        def __init__(self, path: str, allow_interactive: bool = False) -> None:
+            raise RuntimeError(
+                "Project is opened in CST Studio Suite. "
+                "Consider using the setting 'allow_interactive=True' to open the project."
+            )
+
+    install(AlwaysLockedProject)
+    with pytest.raises(RuntimeError, match="close the project in CST") as excinfo:
         results_core.list_subprojects(str(path))
+    assert "also failed" in str(excinfo.value)
+
+    class BrokenProject(FakeProjectFile):
+        def __init__(self, path: str, allow_interactive: bool = False) -> None:
+            raise RuntimeError("results file is corrupted")
+
+    install(BrokenProject)
+    with pytest.raises(RuntimeError, match="results file is corrupted") as excinfo:
+        results_core.list_subprojects(str(path))
+    assert "also failed" not in str(excinfo.value)

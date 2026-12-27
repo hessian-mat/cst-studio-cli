@@ -1598,7 +1598,6 @@ Export one saved S-parameter curve to JSON by exact result_path or by response/e
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--output` | str | required | Output JSON file path (.json). |
 | `--run-id` | int | 0 | Result run ID. |
 | `--result-path` | str | - | Exact saved S-parameter result path. |
@@ -1643,7 +1642,6 @@ Read a 0D/1D result item from a project path and return it as JSON.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--result-path` | str | required | Exact result tree path (e.g. '1D Results\S-Parameters\S1,1'). |
 | `--run-id` | int | 0 | Result run ID. |
 | `--load-impedances` | bool | true | Load reference impedance data. |
@@ -1659,7 +1657,6 @@ Export a 2D result item to JSON from a project path.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--result-path` | str | required | Exact 2D result tree path. |
 | `--output` | str | - | Optional JSON output file path (.json). |
 
@@ -1672,7 +1669,6 @@ List 2D/3D field result nodes from a results project with their official result 
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 
 ### result list items
 
@@ -1683,7 +1679,6 @@ List result tree items from a project path.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--result-path` | str | - | Optional result tree path prefix filter. |
 | `--filter` | choice: 0d_1d | - | Optional CST result-tree filter. |
 
@@ -1696,7 +1691,6 @@ List CST result run IDs from a project path.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--result-path` | str | - | Optional result tree path; omit to list every run ID in the module. |
 
 ### result list sparams
@@ -1708,7 +1702,6 @@ List regular-port and Floquet S/Y/Z parameter result paths with their available 
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 
 ### result list subprojects
 
@@ -1717,7 +1710,6 @@ List subprojects from a CST results project by explicit project_path.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 
 ### result show-parameters
 
@@ -1728,7 +1720,6 @@ Read the parameter combination for a result run ID.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
-| `--allow-interactive` | bool | false | Allow reading a project currently open in CST. |
 | `--run-id` | int | 0 | Result run ID. |
 
 ## session

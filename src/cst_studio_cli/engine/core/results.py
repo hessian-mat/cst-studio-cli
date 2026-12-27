@@ -58,31 +58,9 @@ def _resolve(project_path: str | Path) -> Path:
     return Path(project_path).expanduser().resolve()
 
 
-def _project_open_in_cst(path: Path) -> bool:
-    try:
-        from . import cst as cst_core
-
-        info = cst_core.list_design_environments()
-    except Exception:  # noqa: BLE001 - detection is best-effort
-        return False
-    try:
-        target = cst_core.normalize_project_path(str(path))
-    except Exception:  # noqa: BLE001
-        return False
-    for env in info.get("design_environments", []) or []:
-        for open_path in env.get("open_projects", []) or []:
-            try:
-                if cst_core.normalize_project_path(str(open_path)) == target:
-                    return True
-            except Exception:  # noqa: BLE001
-                continue
-    return False
-
-
 def _load_project(
     project_path: str | Path,
     *,
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> tuple[Any, Path]:
     path = _resolve(project_path)
@@ -91,33 +69,27 @@ def _load_project(
     results = _results_module()
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            project = results.ProjectFile(
-                str(path), allow_interactive=bool(allow_interactive)
-            )
+            project = results.ProjectFile(str(path), allow_interactive=False)
     except Exception as exc:  # noqa: BLE001
         message = str(exc)
         interactive_hint = (
             "opened in CST" in message or "allow_interactive" in message
         )
-        if interactive_hint and not allow_interactive:
-            if _project_open_in_cst(path):
-                try:
-                    with contextlib.redirect_stdout(io.StringIO()):
-                        project = results.ProjectFile(str(path), allow_interactive=True)
-                except Exception as retry_exc:  # noqa: BLE001
-                    raise RuntimeError(
-                        f"could not open results project {path}: {retry_exc}"
-                    ) from retry_exc
-            else:
-                raise RuntimeError(
-                    f"could not open results project {path}: {message}. "
-                    "Hint: the project is open in CST; pass --allow-interactive true "
-                    "or close the project first."
-                ) from exc
-        else:
+        if not interactive_hint:
             raise RuntimeError(
                 f"could not open results project {path}: {message}"
             ) from exc
+        # cst.results refuses to read a project that is open in CST; retry through
+        # the running CST instance instead of failing.
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                project = results.ProjectFile(str(path), allow_interactive=True)
+        except Exception as retry_exc:  # noqa: BLE001
+            raise RuntimeError(
+                f"could not open results project {path}: {message}; reading it "
+                f"from the open CST project also failed: {retry_exc}. "
+                "Hint: close the project in CST and retry."
+            ) from retry_exc
     if subproject:
         try:
             project = project.load_subproject(subproject)
@@ -149,12 +121,8 @@ def _write_json(path: str | Path, payload: dict[str, Any]) -> Path:
     return target
 
 
-def list_subprojects(
-    project_path: str, *, allow_interactive: bool = False
-) -> dict[str, Any]:
-    project, path = _load_project(
-        project_path, allow_interactive=allow_interactive
-    )
+def list_subprojects(project_path: str) -> dict[str, Any]:
+    project, path = _load_project(project_path)
     try:
         subprojects = [str(item) for item in (project.list_subprojects() or [])]
     except Exception as exc:  # noqa: BLE001
@@ -172,12 +140,10 @@ def list_items(
     result_path: str | None = None,
     tree_filter: str | None = None,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -210,12 +176,10 @@ def list_runs(
     *,
     result_path: str | None = None,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -241,12 +205,10 @@ def list_sparams(
     project_path: str,
     *,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -283,12 +245,10 @@ def show_parameters(
     run_id: int,
     *,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -313,14 +273,12 @@ def get_1d(
     run_id: int = 0,
     module_type: str = "3d",
     load_impedances: bool = True,
-    allow_interactive: bool = False,
     subproject: str | None = None,
     max_points: int | None = None,
     output: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -383,7 +341,6 @@ def export_sparams(
     response_port: int | None = None,
     excitation_port: int | None = None,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     if not result_path:
@@ -397,7 +354,6 @@ def export_sparams(
         result_path,
         run_id=run_id,
         module_type=module_type,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     target = _write_json(output, payload)
@@ -416,13 +372,11 @@ def get_2d(
     result_path: str,
     *,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
     output: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)
@@ -507,12 +461,10 @@ def list_fields(
     project_path: str,
     *,
     module_type: str = "3d",
-    allow_interactive: bool = False,
     subproject: str | None = None,
 ) -> dict[str, Any]:
     project, path = _load_project(
         project_path,
-        allow_interactive=allow_interactive,
         subproject=subproject,
     )
     module, normalized = _result_module(project, module_type)

@@ -22,15 +22,10 @@ class OfflineResultInput(ProjectInput):
     subproject: str | None = Field(
         default=None, description="Optional subproject tree path to load."
     )
-    allow_interactive: bool = Field(
-        default=False, description="Allow reading a project currently open in CST."
-    )
 
 
 class ResultListSubprojectsInput(ProjectInput):
-    allow_interactive: bool = Field(
-        default=False, description="Allow reading a project currently open in CST."
-    )
+    pass
 
 
 class ResultListRunsInput(OfflineResultInput):
@@ -530,9 +525,7 @@ def _farfield_vba(
 def result_list_subprojects(
     args: ResultListSubprojectsInput, ctx: ToolContext
 ) -> dict[str, Any]:
-    return results_core.list_subprojects(
-        args.project_path, allow_interactive=args.allow_interactive
-    )
+    return results_core.list_subprojects(args.project_path)
 
 
 @tool(
@@ -544,7 +537,6 @@ def result_list_runs(args: ResultListRunsInput, ctx: ToolContext) -> dict[str, A
         args.project_path,
         result_path=args.result_path,
         module_type=args.module_type,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
     )
 
@@ -559,7 +551,6 @@ def result_list_items(args: ResultListItemsInput, ctx: ToolContext) -> dict[str,
         result_path=args.result_path,
         tree_filter=("0D/1D" if args.filter == "0d_1d" else args.filter),
         module_type=args.module_type,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
     )
 
@@ -574,7 +565,6 @@ def result_list_sparams(
     return results_core.list_sparams(
         args.project_path,
         module_type=args.module_type,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
     )
 
@@ -590,7 +580,6 @@ def result_list_fields(
         return results_core.list_fields(
             args.project_path,
             module_type=args.module_type,
-            allow_interactive=args.allow_interactive,
             subproject=args.subproject,
         )
     except results_core.FieldResultsUnavailable:
@@ -608,7 +597,6 @@ def result_get_1d(args: ResultGet1DInput, ctx: ToolContext) -> dict[str, Any]:
         run_id=args.run_id,
         module_type=args.module_type,
         load_impedances=args.load_impedances,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
         max_points=args.max_points,
         output=args.output,
@@ -625,7 +613,6 @@ def result_get_2d(args: ResultGet2DInput, ctx: ToolContext) -> dict[str, Any]:
             args.project_path,
             args.result_path,
             module_type=args.module_type,
-            allow_interactive=args.allow_interactive,
             subproject=args.subproject,
             output=args.output,
         )
@@ -681,7 +668,6 @@ def result_show_parameters(
         args.project_path,
         args.run_id,
         module_type=args.module_type,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
     )
 
@@ -701,7 +687,6 @@ def result_export_sparams(
         response_port=args.response_port,
         excitation_port=args.excitation_port,
         module_type=args.module_type,
-        allow_interactive=args.allow_interactive,
         subproject=args.subproject,
     )
 

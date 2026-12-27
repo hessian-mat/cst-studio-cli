@@ -87,12 +87,12 @@ Notes:
 - `session detach` waits for `.lok` lock files to disappear by default
   (`--wait-unlock true`, `--timeout-seconds 30`). `project wait-unlocked` does the same
   wait without detaching.
-- Live-modeler result tools need an open CST project to function:
-
-| Kind         | Needs open project?                                | Commands                                                     |
-| ------------ | -------------------------------------------------- | ------------------------------------------------------------ |
-| Read-only    | No                                                 | `result list runs/sparams/items/subprojects`, `result get 1d`, `result export sparams`, `result show-parameters` |
-| Live-modeler | Yes (+ `--allow-interactive true` where available) | `result list fields`, `result clear`, `result export field/farfield/touchstone/voltage`, `result get 2d` |
+- The result tools that export through the live modeler (`result list fields`,
+  `result clear`, `result export field/farfield/touchstone/voltage`, `result get 2d`)
+  need the project open in CST. Read-only result queries (`result list
+  runs/sparams/items/subprojects`, `result get 1d`, `result export sparams`,
+  `result show-parameters`) read a closed project from disk and switch to the running
+  CST instance automatically when the project is open.
 
 ## First project
 

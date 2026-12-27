@@ -43,10 +43,11 @@ lists Design Environments with their open projects.
   `cst-cli env dialogs watch --poll-interval-seconds 0.5`, then
   `cst-cli env dialogs stop` to stop it and retrieve the log. Dialog automation is
   Windows-only (`platform_supported: false` elsewhere).
-- **Results reads while the project is open** — result tools default to
-  `--allow-interactive false`. Live-modeler result tools (`list fields`, `clear`,
-  `export field/farfield/touchstone/voltage`, `get 2d`) require the project to be open;
-  pass `--allow-interactive true` where the flag exists and be ready for CST prompts.
+- **Results reads while the project is open** — read-only result tools read a closed
+  project from disk, and switch to the running CST instance automatically when the
+  project is open there. If that fails as well, the error asks to close the project.
+  Live-modeler result tools (`list fields`, `clear`, `export field/farfield/touchstone/voltage`,
+  `get 2d`) require the project to be open in CST.
 
 ## Argument and output problems
 
