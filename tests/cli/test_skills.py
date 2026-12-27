@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,8 @@ def fake_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]
     monkeypatch.setenv("APPDATA", str(appdata))
     monkeypatch.setenv("LOCALAPPDATA", str(localappdata))
     monkeypatch.delenv("HERMES_HOME", raising=False)
+    for var in ("WORKBUDDY_CONFIG_DIR", "WORKBUDDY_AI_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
+        monkeypatch.delenv(var, raising=False)
     return {"home": home, "project": project, "appdata": appdata, "localappdata": localappdata}
 
 
@@ -84,7 +87,8 @@ def test_packaged_skill_is_valid_and_reference_is_current() -> None:
 def test_target_table_is_consistent() -> None:
     names = [target.name for target in si.TARGETS]
     assert len(names) == len(set(names))
-    assert {"claude", "codex", "cursor", "hermes", "opencode", "windsurf", "agents", "omp"} <= set(names)
+    assert {"claude", "codex", "cursor", "hermes", "opencode", "windsurf", "agents", "omp",
+            "workbuddy", "codebuddy"} <= set(names)
     for target in si.TARGETS:
         assert target.user or target.project, target.name
         if target.kind == "skill-dir":
@@ -127,6 +131,63 @@ def test_shared_agents_dir_serves_codex_and_cursor(fake_env: dict[str, Path]) ->
     status = _by_target(si.status_skill(["codex", "cursor"], scope="user", root=fake_env["project"]))
     assert status["codex"]["status"] == "current"
     assert status["cursor"]["status"] == "current"
+
+
+def test_workbuddy_and_codebuddy_install_to_default_dirs(
+    fake_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("WORKBUDDY_CONFIG_DIR", "WORKBUDDY_AI_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    home = fake_env["home"]
+    (home / ".workbuddy").mkdir()
+    (home / ".codebuddy").mkdir()
+    results = si.install_skill(
+        ["workbuddy", "codebuddy"], scope="user", root=fake_env["project"]
+    )
+    rows = _by_target(results)
+    assert rows["workbuddy"]["status"] == "installed"
+    assert rows["codebuddy"]["status"] == "installed"
+    wb = home / ".workbuddy" / "skills" / "cst-cli"
+    cb = home / ".codebuddy" / "skills" / "cst-cli"
+    assert Path(rows["workbuddy"]["path"]) == wb
+    assert Path(rows["codebuddy"]["path"]) == cb
+    assert (wb / "SKILL.md").is_file()
+    assert (cb / "SKILL.md").is_file()
+
+    status = _by_target(
+        si.status_skill(["workbuddy", "codebuddy"], scope="user", root=fake_env["project"])
+    )
+    assert status["workbuddy"]["status"] == "current"
+    assert status["codebuddy"]["status"] == "current"
+
+
+def test_workbuddy_ai_edition_and_env_overrides(
+    fake_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("WORKBUDDY_CONFIG_DIR", "WORKBUDDY_AI_CONFIG_DIR", "CODEBUDDY_CONFIG_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    home = fake_env["home"]
+    (home / ".workbuddy-ai" / "skills").mkdir(parents=True)
+    results = si.install_skill(["workbuddy"], scope="user", root=fake_env["project"])
+    wb_ai = home / ".workbuddy-ai" / "skills" / "cst-cli"
+    assert results[0]["status"] == "installed"
+    assert Path(results[0]["path"]) == wb_ai
+    assert (wb_ai / "SKILL.md").is_file()
+    assert not (home / ".workbuddy").exists()
+
+    ai_home = fake_env["project"] / "workbuddy-ai-home"
+    shutil.rmtree(home / ".workbuddy-ai")
+    monkeypatch.setenv("WORKBUDDY_AI_CONFIG_DIR", str(ai_home))
+    results = si.install_skill(["workbuddy"], scope="user", root=fake_env["project"])
+    assert Path(results[0]["path"]) == ai_home / "skills" / "cst-cli"
+
+    custom = fake_env["project"] / "codebuddy-home"
+    monkeypatch.setenv("CODEBUDDY_CONFIG_DIR", str(custom))
+    results = si.install_skill(["codebuddy"], scope="user", root=fake_env["project"])
+    cb = custom / "skills" / "cst-cli"
+    assert Path(results[0]["path"]) == cb
+    assert (cb / "SKILL.md").is_file()
+    assert not (home / ".codebuddy").exists()
 
 
 def test_outdated_copy_is_refreshed_by_install(fake_env: dict[str, Path]) -> None:

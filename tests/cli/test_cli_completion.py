@@ -53,7 +53,11 @@ def test_skills_target_completes_harness_names() -> None:
     assert labels["all"]
 
     items = completer.get_completions(["skills", "status", "--target"], "claude,co")
-    assert [item.value for item in items] == ["claude,codex", "claude,copilot"]
+    assert [item.value for item in items] == [
+        "claude,codex",
+        "claude,copilot",
+        "claude,codebuddy",
+    ]
 
     items = completer.get_completions(["skills", "uninstall", "--target"], "claude,")
     values = [item.value for item in items]

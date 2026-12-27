@@ -163,6 +163,26 @@ def _targets() -> tuple[Target, ...]:
             markers=("~/.copilot",), project_markers=(".github",),
         ),
         Target(
+            "workbuddy", "WorkBuddy",
+            user=(
+                "$WORKBUDDY_CONFIG_DIR/skills",
+                "$WORKBUDDY_AI_CONFIG_DIR/skills",
+                "~/.workbuddy/skills",
+                "~/.workbuddy-ai/skills",
+            ),
+            markers=(
+                "$WORKBUDDY_CONFIG_DIR",
+                "$WORKBUDDY_AI_CONFIG_DIR",
+                "~/.workbuddy",
+                "~/.workbuddy-ai",
+            ),
+        ),
+        Target(
+            "codebuddy", "CodeBuddy CLI",
+            user=("$CODEBUDDY_CONFIG_DIR/skills", "~/.codebuddy/skills"),
+            markers=("$CODEBUDDY_CONFIG_DIR", "~/.codebuddy"),
+        ),
+        Target(
             "droid", "Factory Droid",
             user=("~/.factory/skills",), project=(".factory/skills",),
             markers=("~/.factory",), project_markers=(".factory",),
