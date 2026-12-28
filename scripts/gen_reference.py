@@ -1,7 +1,7 @@
-"""Generate doc/reference.md and the skill's reference/ files from the tool catalog.
+"""Generate docs/reference.md and the skill's reference/ files from the tool catalog.
 
 Usage:
-    python scripts/gen_reference.py           # rewrite doc/reference.md and reference/*.md
+    python scripts/gen_reference.py           # rewrite docs/reference.md and reference/*.md
     python scripts/gen_reference.py --check   # exit 1 if any output is stale
 """
 
@@ -29,7 +29,7 @@ from cst_studio_cli.cli.build import (  # noqa: E402
 from cst_studio_cli.cli.params import flag_name  # noqa: E402
 from cst_studio_cli.engine.tools import all_tools  # noqa: E402
 
-REFERENCE_PATH = REPO_ROOT / "doc" / "reference.md"
+REFERENCE_PATH = REPO_ROOT / "docs" / "reference.md"
 SKILL_REFERENCE_DIR = (
     REPO_ROOT / "src" / "cst_studio_cli" / "skills" / "cst-cli" / "reference"
 )
@@ -333,7 +333,7 @@ DOC_LINK_REWRITES: tuple[tuple[str, str], ...] = (
 
 
 def _skill_doc_text(name: str) -> str:
-    text = (REPO_ROOT / "doc" / name).read_text(encoding="utf-8")
+    text = (REPO_ROOT / "docs" / name).read_text(encoding="utf-8")
     for old, new in DOC_LINK_REWRITES:
         text = text.replace(old, new)
     return text
@@ -353,7 +353,7 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Verify doc/reference.md and the skill reference files are up to date without writing.",
+        help="Verify docs/reference.md and the skill reference files are up to date without writing.",
     )
     args = parser.parse_args()
     doc_text = render_reference()

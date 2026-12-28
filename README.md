@@ -12,7 +12,7 @@ materials, ports, boundaries, mesh, solvers, monitors, simulation runs, and resu
 
 > **Not affiliated with CST Studio Suite:** this is an independent, community-built project. It is not affiliated with, endorsed by, or sponsored by Dassault Systèmes or the CST Studio Suite team. "CST Studio Suite" is a registered trademark of its owner.
 
-> **AI agents:** read [doc/for-agents.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/for-agents.md) first. It covers whether this machine can run CST, setup, the bundled agent skill, and where the cli workflows live.
+> **AI agents:** read [docs/for-agents.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/for-agents.md) first. It covers whether this machine can run CST, setup, the bundled agent skill, and where the cli workflows live.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ cst-cli doctor --format json-pretty
 `doctor` checks the CST install root, the Design Environment executable, Python ABI
 compatibility with CST's libraries, `cst.interface` / `cst.results` imports, the local
 help directory, and the materials library. If discovery fails, set `CST_INSTALL_ROOT` (see
-[doc/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/troubleshooting.md)).
+[docs/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/troubleshooting.md)).
 
 ## Quick start
 
@@ -90,11 +90,11 @@ a call without invoking the tool.
 
 | Document | Contents |
 | --- | --- |
-| [doc/getting-started.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/getting-started.md) | Requirements, installation, `doctor`, connecting to CST |
-| [doc/cli.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/cli.md) | Output formats, argument sources, types, dry-run, batch, errors, environment variables |
-| [doc/workflows.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/workflows.md) | End-to-end recipes per area: modeling, simulation, results, scripting |
-| [doc/reference.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/reference.md) | Generated reference for all 146 commands across 21 groups and their parameters |
-| [doc/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/doc/troubleshooting.md) | Diagnosing discovery, ABI, locking, dialog and argument problems |
+| [docs/getting-started.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/getting-started.md) | Requirements, installation, `doctor`, connecting to CST |
+| [docs/cli.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/cli.md) | Output formats, argument sources, types, dry-run, batch, errors, environment variables |
+| [docs/workflows.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/workflows.md) | End-to-end recipes per area: modeling, simulation, results, scripting |
+| [docs/reference.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/reference.md) | Generated reference for all 146 commands across 21 groups and their parameters |
+| [docs/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/troubleshooting.md) | Diagnosing discovery, ABI, locking, dialog and argument problems |
 
 ## Licensing
 

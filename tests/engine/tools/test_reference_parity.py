@@ -6,7 +6,7 @@ from pathlib import Path
 from cst_studio_cli.engine.tools import all_tools, get_tool
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REFERENCE_PATH = REPO_ROOT / "doc" / "reference.md"
+REFERENCE_PATH = REPO_ROOT / "docs" / "reference.md"
 GENERATOR_PATH = REPO_ROOT / "scripts" / "gen_reference.py"
 META_COMMANDS = {
     "tool list",
@@ -39,7 +39,7 @@ def _documented_commands() -> list[str]:
 def test_reference_matches_generator() -> None:
     generator = _load_generator()
     assert REFERENCE_PATH.read_text(encoding="utf-8") == generator.render_reference(), (
-        "doc/reference.md is stale; run: python scripts/gen_reference.py"
+        "docs/reference.md is stale; run: python scripts/gen_reference.py"
     )
 
 
