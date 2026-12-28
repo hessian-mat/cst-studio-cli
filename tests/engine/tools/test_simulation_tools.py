@@ -194,6 +194,14 @@ def test_solver_progress_phases(tmp_path: Path) -> None:
     assert progress["phase"] == "error"
     assert progress["last_log_line"].endswith("Not enough memory.")
 
+    finished = "2026-12-28 01:31:20   Solver started at: x\n2026-12-28 01:31:21   Solver finished at: y\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "finished", finished))
+    assert progress["phase"] == "finished"
+
+    rerun = finished + "2026-12-28 01:32:20   Solver started at: z\n"
+    progress = simulation_core.read_solver_progress(_write_log(tmp_path / "rerun", rerun))
+    assert progress["phase"] == "started"
+
 
 def test_simulation_status_details(tmp_path: Path) -> None:
     project_path = _write_log(tmp_path, SAMPLE_LOG)

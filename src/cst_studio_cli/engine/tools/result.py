@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -117,9 +118,18 @@ class ResultExportInput(ProjectInput):
     mode: Literal["fixed_number", "fixed_width"] = Field(
         default="fixed_number", description="ASCIIExport sampling mode."
     )
-    step_x: float | None = Field(default=None, gt=0, description="Sampling step along X.")
-    step_y: float | None = Field(default=None, gt=0, description="Sampling step along Y.")
-    step_z: float | None = Field(default=None, gt=0, description="Sampling step along Z.")
+    step_x: float | None = Field(
+        default=None, gt=0,
+        description="Sampling step along X.",
+    )
+    step_y: float | None = Field(
+        default=None, gt=0,
+        description="Sampling step along Y.",
+    )
+    step_z: float | None = Field(
+        default=None, gt=0,
+        description="Sampling step along Z.",
+    )
     point_file: str | None = Field(default=None, description="Optional point-list file.")
     subvolume: list[float] | None = Field(
         default=None, description="Optional subvolume xmin,xmax,ymin,ymax,zmin,zmax."
@@ -281,6 +291,26 @@ def _classify(result_path: str) -> tuple[str, str]:
     if head == "1d results":
         return "1d", "curve"
     return head.replace(" ", "-") or "other", "curve"
+
+
+_FIELD_DEFAULT_SAMPLES = 11
+_TOUCHSTONE_SUFFIX_RE = re.compile(r"\.s\d+p$", re.IGNORECASE)
+
+
+def _touchstone_base_path(target: Path) -> Path:
+    if _TOUCHSTONE_SUFFIX_RE.search(target.name):
+        return target.with_name(_TOUCHSTONE_SUFFIX_RE.sub("", target.name))
+    return target
+
+
+def _written_touchstone_path(base: Path, requested: Path) -> Path:
+    matches = [
+        p for p in base.parent.glob(base.name + ".s*p")
+        if re.fullmatch(re.escape(base.name) + r"\.s\d+p", p.name, re.IGNORECASE)
+    ]
+    if matches:
+        return max(matches, key=lambda p: p.stat().st_mtime)
+    return requested
 
 
 def _output_path(output: str, project_path: str | None = None) -> Path:
@@ -569,6 +599,11 @@ def _live_table_payload(
     args: ProjectInput, ctx: ToolContext, result_path: str, result_type: str
 ) -> dict[str, Any]:
     temp_csv = Path(tempfile.gettempdir()) / f"cst_result_{uuid.uuid4().hex}.csv"
+    field_steps = (
+        {"step_x": _FIELD_DEFAULT_SAMPLES, "step_y": _FIELD_DEFAULT_SAMPLES,
+         "step_z": _FIELD_DEFAULT_SAMPLES}
+        if result_type == "field" else {}
+    )
     try:
         code = ascii_export_vba(
             result_path,
@@ -576,6 +611,7 @@ def _live_table_payload(
             mode="FixedNumber",
             file_type="csv",
             csv_separator=",",
+            **field_steps,
         )
         executed = execute_now(ctx, args.project_path, code, validate=True)
         if not temp_csv.is_file():
@@ -742,12 +778,14 @@ def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
 def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
     target = _prepare_output(args.output, args.project_path)
     if args.file_format == "touchstone":
-        code = _touchstone_vba(target, args)
+        base = _touchstone_base_path(target)
+        code = _touchstone_vba(base, args)
         executed = execute_now(ctx, args.project_path, code, validate=True)
+        actual = _written_touchstone_path(base, target)
         return {
             "project_path": cst_core.abs_project_path(args.project_path),
             "file_format": "touchstone",
-            "output": str(target),
+            "output": str(actual),
             "impedance": args.impedance,
             "parameter_type": args.parameter_type,
             "touchstone_format": args.touchstone_format,
@@ -777,13 +815,19 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
             payload["quantity"] = args.quantity or "realized_gain"
         return payload
     file_type = "csv" if args.file_format == "csv" else "ascii"
+    step_x, step_y, step_z = args.step_x, args.step_y, args.step_z
+    if result_type == "field":
+        default = _FIELD_DEFAULT_SAMPLES if args.mode == "fixed_number" else 1.0
+        step_x = default if step_x is None else step_x
+        step_y = default if step_y is None else step_y
+        step_z = default if step_z is None else step_z
     code = ascii_export_vba(
         path,
         target,
         mode=_ASCII_MODE_MAP[args.mode],
-        step_x=args.step_x,
-        step_y=args.step_y,
-        step_z=args.step_z,
+        step_x=step_x,
+        step_y=step_y,
+        step_z=step_z,
         point_file=args.point_file,
         subvolume=args.subvolume,
         file_type=file_type,

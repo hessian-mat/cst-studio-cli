@@ -98,12 +98,17 @@ def read_solver_progress(project_path: str | Path) -> dict[str, Any]:
         if "Postprocessing finished" in message:
             phase = "finished"
             continue
+        if "Solver finished at" in message:
+            phase = "finished"
+            continue
         if "*** Error ***" in message or message.startswith("Error while"):
             phase = "error"
             continue
         if "Solver started at" in message or "calculation cycle started" in message:
-            if phase == "unknown":
-                phase = "started"
+            phase = "started"
+            adaptive = {}
+            progress = {}
+            pending_delta = False
             continue
     payload["phase"] = phase
     if adaptive:

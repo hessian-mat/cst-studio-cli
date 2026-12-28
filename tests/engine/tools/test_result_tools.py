@@ -535,7 +535,7 @@ def test_result_export_touchstone(tmp_path: Path) -> None:
     assert result["impedance"] == 50.0
     code = ex.immediate[-1]
     assert "With TOUCHSTONE" in code
-    assert f'.FileName ("{target.resolve()}")' in code
+    assert f'.FileName ("{target.with_suffix("").resolve()}")' in code
     assert '  .Impedance ("50")' in code
     assert '  .ExportType ("S")' in code
     assert '  .Format ("RI")' in code
