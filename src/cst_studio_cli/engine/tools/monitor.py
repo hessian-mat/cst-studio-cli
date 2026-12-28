@@ -46,7 +46,7 @@ class FieldMonitorInput(ProjectInput):
 
 
 class ProbeSetInput(ProjectInput):
-    field_type: Literal["E", "H"] = Field(description="Probe field type.")
+    quantity: Literal["E", "H"] = Field(description="Field quantity to probe.")
     x: Dimension = Field(description="Probe X position.")
     y: Dimension = Field(description="Probe Y position.")
     z: Dimension = Field(description="Probe Z position.")
@@ -149,7 +149,7 @@ def probe_set(args: ProbeSetInput, ctx: ToolContext) -> dict[str, Any]:
         [
             "Probe.Reset",
             "Probe.AutoLabel 1",
-            f'Probe.Field "{args.field_type}field"',
+            f'Probe.Field "{args.quantity}field"',
             'Probe.Orientation "All"',
             f"Probe.Xpos {vba_dimension(args.x, 'x')}",
             f"Probe.Ypos {vba_dimension(args.y, 'y')}",
@@ -158,7 +158,7 @@ def probe_set(args: ProbeSetInput, ctx: ToolContext) -> dict[str, Any]:
         ]
     )
     return add_history(
-        ctx, args.project_path, f"Set{args.field_type}Probe", code
+        ctx, args.project_path, f"Set{args.quantity}Probe", code
     )
 
 

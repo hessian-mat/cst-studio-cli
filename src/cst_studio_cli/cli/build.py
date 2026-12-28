@@ -47,7 +47,7 @@ NAMESPACE_HELP: dict[str, str] = {
     "monitor": "Field, far-field and probe monitors.",
     "parameter": "CST parameter reads and writes.",
     "pick": "Coordinate-based picking and session selection state.",
-    "port": "Waveguide, discrete, lumped and Floquet ports.",
+    "port": "Waveguide, discrete (point/face), lumped, Floquet and plane-wave ports.",
     "project": "Project lifecycle and project-level settings.",
     "result": "Result listing, reads and exports.",
     "python": "Execute Python inside the runtime process.",

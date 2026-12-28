@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
 from ...vba import (
     VBABuilder,
@@ -22,12 +22,8 @@ from ..registry import (
     ToolContext,
     tool,
 )
-from .common import (
-    ShapeInput,
-    dimension_combine,
-    pick_faces_code,
-    resolve_face_specs,
-)
+from ..pick import pick_faces_code
+from .common import ShapeInput, dimension_combine, resolve_face_specs
 
 _OFFSET_KEYS = {"x": "x_offset", "y": "y_offset", "z": "z_offset"}
 _EXTRUDE_PLANES = {
@@ -153,8 +149,8 @@ def analytical_curve_block(
     )
 
 
-def face_block(component: str, name: str, curve_names: list[str]) -> str:
-    reference = curve_names[0]
+def face_block(component: str, name: str, curve_name: str) -> str:
+    reference = curve_name
     if ":" not in reference:
         reference = f"Curves:{reference}"
     builder = (
@@ -332,42 +328,11 @@ def rotate_picks_block(
     )
 
 
-def extrude_curve_block(
-    name: str,
-    component: str,
-    material: str,
-    height: Any,
-    curve: str,
-    item: str,
-) -> str:
-    return (
-        VBABuilder("ExtrudeCurve")
-        .call("Reset")
-        .set("Name", name)
-        .set("Component", component)
-        .set("Material", material)
-        .set_value("Thickness", height)
-        .set_value("Twistangle", 0)
-        .set_value("Taperangle", 0)
-        .set("Curve", f"{curve}:{item}")
-        .call("Create")
-        .build()
-    )
-
-
 def subtract_line(target_ref: str, tool_ref: str) -> str:
     return (
         f'Solid.Subtract "{vba_escape(target_ref, "target")}", '
         f'"{vba_escape(tool_ref, "tool")}"'
     )
-
-
-def _profile_point_fn(axis: str, offset: Any):
-    if axis == "x":
-        return lambda point: (offset, point[0], point[1])
-    if axis == "y":
-        return lambda point: (point[0], offset, -point[1])
-    return lambda point: (point[0], point[1], offset)
 
 
 class RectangleInput(ProjectInput):
@@ -400,21 +365,9 @@ class CurveInput(ProjectInput):
 class FaceInput(ProjectInput):
     component: Name = Field(default="component1", description="Component name.")
     name: Name = Field(description="Face name.")
-    curves: list[EntityRef] = Field(
-        min_length=1,
-        description="Closed curve reference: 'container:item' or a curve name.",
+    curve: EntityRef = Field(
+        description="Closed curve reference: 'container:item' or a curve name."
     )
-
-    @field_validator("curves")
-    @classmethod
-    def _single_curve(cls, value: list[str]) -> list[str]:
-        if len(value) != 1:
-            raise ValueError(
-                "CST CoverCurve accepts exactly one closed curve reference "
-                "('container:item' or a name in the default 'Curves' container); "
-                "use a curve container whose items form one closed loop"
-            )
-        return value
 
 
 class ExtrudeInput(ShapeInput):
@@ -425,7 +378,7 @@ class ExtrudeInput(ShapeInput):
     faces: list[FaceSpec] = Field(
         default_factory=list,
         description=(
-            "Faces to extrude as 'component:name:face_id' or 'component:name@x,y,z' "
+            "Faces to extrude as 'component:solid:face_id' or 'component:solid@x,y,z' "
             "(repeatable --faces); picked-face mode, cannot be combined with points."
         ),
     )
@@ -489,41 +442,6 @@ class ExtrudeInput(ShapeInput):
         return self
 
 
-class PolygonExtrudeInput(ShapeInput):
-    points: list[tuple[Dimension, Dimension]] = Field(
-        min_length=3, description="Profile polygon as [x, y] coordinate pairs."
-    )
-    height: Dimension = Field(description="Extrusion thickness.")
-    axis: Literal["x", "y", "z"] = Field(default="z", description="Extrusion axis (profile plane normal).")
-    x_offset: Dimension = Field(default=0, description="Base-plane position on X (only for axis='x').")
-    y_offset: Dimension = Field(default=0, description="Base-plane position on Y (only for axis='y').")
-    z_offset: Dimension = Field(default=0, description="Base-plane position on Z (only for axis='z').")
-    holes: list[list[tuple[Dimension, Dimension]]] = Field(
-        default_factory=list, description="Optional hole polygons, extruded and subtracted."
-    )
-    extrude_direction: Literal["up", "down"] = Field(
-        default="up", description="Extrusion direction along the axis."
-    )
-    curve_container: Name | None = Field(
-        default=None, description="Curve container name (default '<name>_curves')."
-    )
-
-    @model_validator(mode="after")
-    def _validate_offsets(self) -> "PolygonExtrudeInput":
-        offsets = {
-            "x_offset": self.x_offset,
-            "y_offset": self.y_offset,
-            "z_offset": self.z_offset,
-        }
-        for other_axis, key in _OFFSET_KEYS.items():
-            if other_axis != self.axis and not _is_zero_dimension(offsets[key]):
-                raise ValueError(
-                    f"{key} only applies to axis='{other_axis}'; "
-                    f"use {_OFFSET_KEYS[self.axis]} for axis='{self.axis}'"
-                )
-        return self
-
-
 @tool(
     path=("geometry", "create", "rectangle"),
     description="Create a 2D rectangle on a curve in the CST project.",
@@ -569,7 +487,7 @@ def create_curve(args: CurveInput, ctx: ToolContext) -> dict[str, Any]:
     description="Create a planar face from a closed curve.",
 )
 def create_face(args: FaceInput, ctx: ToolContext) -> dict[str, Any]:
-    code = face_block(args.component, args.name, args.curves)
+    code = face_block(args.component, args.name, args.curve)
     return add_history(ctx, args.project_path, f"Define Face:{args.name}", code)
 
 
@@ -660,71 +578,6 @@ def create_extrude(args: ExtrudeInput, ctx: ToolContext) -> dict[str, Any]:
     )
 
 
-@tool(
-    path=("geometry", "create", "polygon-extrude"),
-    description="Create a polygon profile and extrude it along an axis in one step.",
-)
-def create_polygon_extrude(args: PolygonExtrudeInput, ctx: ToolContext) -> dict[str, Any]:
-    offsets = {
-        "x_offset": args.x_offset,
-        "y_offset": args.y_offset,
-        "z_offset": args.z_offset,
-    }
-    reverse = args.extrude_direction == "down"
-    offset, points, holes = normalize_extrude_args(
-        args.axis, offsets, args.points, args.holes, reverse=reverse
-    )
-    curve = args.curve_container or f"{args.name}_curves"
-    validate_name(curve, "curve")
-    point_fn = _profile_point_fn(args.axis, offset)
-    steps: list[tuple[str, str]] = [
-        (
-            f"New Curve:{curve}",
-            f'Curve.NewCurve "{vba_escape(curve, "curve")}"',
-        )
-    ]
-
-    def add_profile(solid_name: str, item: str, ring: list[tuple[float, float]]) -> None:
-        pts3 = [point_fn(point) for point in ring]
-        steps.append(
-            (
-                f"Define Polygon3D:{item}",
-                polygon3d_block(item, curve, [*pts3, pts3[0]], version=False),
-            )
-        )
-        steps.append(
-            (
-                f"Define Extrude:{solid_name}",
-                extrude_curve_block(
-                    solid_name,
-                    args.component,
-                    args.material,
-                    args.height,
-                    curve,
-                    item,
-                ),
-            )
-        )
-
-    add_profile(args.name, f"{args.name}_profile", points)
-    for index, hole in enumerate(holes, start=1):
-        hole_name = f"{args.name}_hole{index}"
-        validate_name(hole_name, "hole name")
-        add_profile(hole_name, f"{hole_name}_profile", hole)
-        steps.append(
-            (
-                f"boolean subtract: {args.name} - {hole_name}",
-                subtract_line(
-                    f"{args.component}:{args.name}",
-                    f"{args.component}:{hole_name}",
-                ),
-            )
-        )
-    return add_validated_geometry(
-        ctx, args.project_path, steps, refs=[f"{args.component}:{args.name}"]
-    )
-
-
 class RotateInput(ShapeInput):
     points: list[tuple[Dimension, Dimension]] = Field(
         default_factory=list,
@@ -733,11 +586,11 @@ class RotateInput(ShapeInput):
             "(profile mode): u along the radial vector, v along the rotation axis."
         ),
     )
-    faces: list[FaceSpec] = Field(
-        default_factory=list,
+    face: FaceSpec | None = Field(
+        default=None,
         description=(
-            "Face to rotate as 'component:name:face_id' or 'component:name@x,y,z' "
-            "(exactly one face; picked-face mode), cannot be combined with points."
+            "Face to rotate as 'component:solid:face_id' or 'component:solid@x,y,z' "
+            "(picked-face mode), cannot be combined with points."
         ),
     )
     angle: Dimension = Field(description="Rotation angle in degrees.")
@@ -780,15 +633,13 @@ class RotateInput(ShapeInput):
 
     @model_validator(mode="after")
     def _validate_rotate(self) -> "RotateInput":
-        if self.faces and self.points:
+        if self.face is not None and self.points:
             raise ValueError(
-                "give either points (profile mode) or faces (picked-face mode), not both"
+                "give either points (profile mode) or face (picked-face mode), not both"
             )
-        if not self.faces and not self.points:
-            raise ValueError("points or faces is required")
-        if self.faces:
-            if len(self.faces) != 1:
-                raise ValueError("faces mode accepts exactly one face")
+        if self.face is None and not self.points:
+            raise ValueError("points or face is required")
+        if self.face is not None:
             if not _is_zero_dimension(self.start_angle):
                 raise ValueError("start_angle only applies to profile (points) mode")
             return self
@@ -805,8 +656,8 @@ class RotateInput(ShapeInput):
 )
 def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
     origin = (args.origin_x, args.origin_y, args.origin_z)
-    if args.faces:
-        component, solid, face_id = resolve_face_specs(ctx, args.faces)[0]
+    if args.face is not None:
+        component, solid, face_id = resolve_face_specs(ctx, [args.face])[0]
         delta = _ROTATE_AXIS_DIR[args.axis]
         end = tuple(
             dimension_combine(coordinate, "+", step) if step else coordinate
@@ -882,7 +733,6 @@ __all__ = [
     "CurveInput",
     "ExtrudeInput",
     "FaceInput",
-    "PolygonExtrudeInput",
     "PolygonInput",
     "RectangleInput",
     "RotateInput",
@@ -891,11 +741,9 @@ __all__ = [
     "create_extrude",
     "create_face",
     "create_polygon",
-    "create_polygon_extrude",
     "create_rectangle",
     "create_rotate",
     "extrude_block",
-    "extrude_curve_block",
     "extrude_faces_block",
     "face_block",
     "normalize_extrude_args",

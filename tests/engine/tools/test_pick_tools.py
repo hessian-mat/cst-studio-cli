@@ -77,7 +77,7 @@ def test_pick_tools_registered() -> None:
 def test_pick_resolve_edge_and_face() -> None:
     result, ex = run(
         "pick resolve",
-        {"type": "edge", "solid": "ground:ground", "x": -32, "y": 0, "z": "-t"},
+        {"type": "edge", "at": "ground:ground@-32,0,-t"},
         query_responses=[["id\t140"]],
     )
     assert result == {
@@ -90,27 +90,43 @@ def test_pick_resolve_edge_and_face() -> None:
 
     result, ex = run(
         "pick resolve",
-        {"type": "face", "solid": "ground:ground", "x": 20, "y": 0, "z": -0.035},
+        {"type": "face", "at": "ground:ground@20,0,-0.035"},
         query_responses=[["id\t60"]],
     )
-    assert result["face_id"] == 60
+    assert result == {
+        "project_path": "demo.cst",
+        "type": "face",
+        "solid": "ground:ground",
+        "face_id": 60,
+    }
     assert 'Pick.GetFaceIdFromPoint("ground:ground", 20, 0, -0.035)' in ex.queries[0]
 
 
-def test_pick_resolve_rejects_missing_solid_and_query_errors() -> None:
+def test_pick_resolve_rejects_unresolved_and_validates_input() -> None:
     with pytest.raises(ValueError, match="could not resolve edge"):
         run(
             "pick resolve",
-            {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
+            {"type": "edge", "at": "ground:ground@0,0,0"},
             query_responses=[["id\t-1"]],
         )
 
     with pytest.raises(RuntimeError, match="boom"):
         run(
             "pick resolve",
-            {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
+            {"type": "edge", "at": "ground:ground@0,0,0"},
             query_responses=[["id.error\tboom"]],
         )
+
+    model = get_tool("pick resolve").input_model
+    for bad in (
+        {"type": "edge"},
+        {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
+        {"type": "edge", "at": "ground:ground@0,0"},
+        {"type": "edge", "at": "ground@0,0,0"},
+        {"type": "vertex", "at": "ground:ground@0,0,0"},
+    ):
+        with pytest.raises(ValidationError):
+            model.model_validate({"project_path": "demo.cst", **bad})
 
 
 def test_pick_add_edge_by_point_and_clear() -> None:
@@ -122,7 +138,7 @@ def test_pick_add_edge_by_point_and_clear() -> None:
     ]
     result, ex = run(
         "pick add",
-        {"type": "edge", "solid": "ground:ground", "x": -32, "y": 0, "z": -0.035},
+        {"type": "edge", "at": "ground:ground@-32,0,-0.035"},
         query_responses=[EMPTY_STATE, after, ["id\t140"]],
     )
     assert ex.immediate == ['Pick.PickEdgeFromPoint "ground:ground", -32, 0, -0.035']
@@ -135,17 +151,10 @@ def test_pick_add_edge_by_point_and_clear() -> None:
     }
     assert "warning" not in result
 
-    # remaining in the list with clear=True must start from a fresh selection
+    # clear=True must start from a fresh selection
     result, ex = run(
         "pick add",
-        {
-            "type": "edge",
-            "solid": "ground:ground",
-            "x": -32,
-            "y": 0,
-            "z": "-t",
-            "clear": True,
-        },
+        {"type": "edge", "at": "ground:ground@-32,0,-t", "clear": True},
         query_responses=[
             [
                 "count.edges\t2",
@@ -173,7 +182,7 @@ def test_pick_add_marks_off_edge_points_with_warning() -> None:
     ]
     result, _ = run(
         "pick add",
-        {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 20},
+        {"type": "edge", "at": "ground:ground@0,0,20"},
         query_responses=[EMPTY_STATE, after, ["id\t130"]],
     )
     assert result["added"]["edge_id"] == 106
@@ -225,7 +234,7 @@ def test_pick_add_face_by_point_and_point() -> None:
     ]
     result, ex = run(
         "pick add",
-        {"type": "face", "solid": "ground:ground", "x": 20, "y": 0, "z": -0.035},
+        {"type": "face", "at": "ground:ground@20,0,-0.035"},
         query_responses=[EMPTY_STATE, after_face, ["id\t60"]],
     )
     assert ex.immediate == ['Pick.PickFaceFromPoint "ground:ground", 20, 0, -0.035']
@@ -245,22 +254,30 @@ def test_pick_add_reports_failed_pick_and_validates_inputs() -> None:
     with pytest.raises(RuntimeError, match="pick did not add a edge"):
         run(
             "pick add",
-            {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
+            {"type": "edge", "at": "ground:ground@0,0,0"},
             query_responses=[EMPTY_STATE, EMPTY_STATE, ["id\t0"]],
         )
 
     invalid_payloads = [
+        {"type": "edge"},
         {"type": "edge", "solid": "ground:ground"},
         {"type": "edge", "x": 0, "y": 0, "z": 0},
-        {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0},
-        {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0, "id": 1, "vertex": 2},
+        {"type": "edge", "at": "ground:ground@0,0,0", "solid": "ground:ground"},
+        {"type": "edge", "at": "ground:ground@0,0,0", "x": 0, "y": 0, "z": 0},
+        {"type": "edge", "at": "ground:ground@0,0,0", "id": 1, "vertex": 2},
+        {"type": "edge", "at": "ground:ground@0,0,0", "vertex": 90},
+        {"type": "edge", "at": "ground:ground@0,0"},
         {"type": "edge", "solid": "ground:ground", "id": 140},
-        {"type": "edge", "solid": "ground:ground", "x": 0, "y": 0, "z": 0, "vertex": 90},
+        {"type": "edge", "id": 140, "vertex": 90},
         {"type": "face", "solid": "ground:ground", "id": 60, "vertex": 3},
+        {"type": "face", "id": 60},
+        {"type": "face", "at": "ground:ground@0,0,0", "vertex": 3},
+        {"type": "point", "at": "ground:ground@0,0,0"},
         {"type": "point", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
         {"type": "point", "x": 0, "y": 0, "z": 0, "id": 1},
+        {"type": "point", "x": 0, "y": 0},
         {"type": "point"},
-        {"type": "vertex", "solid": "ground:ground", "x": 0, "y": 0, "z": 0},
+        {"type": "vertex", "at": "ground:ground@0,0,0"},
     ]
     model = get_tool("pick add").input_model
     for payload in invalid_payloads:

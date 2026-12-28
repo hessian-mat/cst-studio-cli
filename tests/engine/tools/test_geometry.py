@@ -265,7 +265,7 @@ def test_component_rectangle_polygon_curve_face() -> None:
 
     _, calls = run_tool(
         "geometry-create-face",
-        {**BASE, "name": "f1", "curves": ["Curves:c1"]},
+        {**BASE, "name": "f1", "curve": "Curves:c1"},
     )
     assert calls[0][0] == "Define Face:f1"
     assert calls[0][1] == (
@@ -279,13 +279,13 @@ def test_component_rectangle_polygon_curve_face() -> None:
     )
     _, calls = run_tool(
         "geometry-create-face",
-        {**BASE, "name": "f2", "curves": ["rect1"]},
+        {**BASE, "name": "f2", "curve": "rect1"},
     )
     assert '  .Curve "Curves:rect1"' in calls[0][1]
     with pytest.raises(ValidationError):
         run_tool(
             "geometry-create-face",
-            {**BASE, "name": "f3", "curves": ["c1", "c2"]},
+            {**BASE, "name": "f3", "curves": ["c1"]},
         )
 
 
@@ -520,7 +520,7 @@ def test_create_rotate_profile_and_face() -> None:
     # Picked-face mode picks the face and defines the axis as a picked edge.
     _, calls = run_tool(
         "geometry-create-rotate",
-        {**BASE, "name": "horn", "faces": ["component1:base:1"], "angle": 180, "origin_x": 1},
+        {**BASE, "name": "horn", "face": "component1:base:1", "angle": 180, "origin_x": 1},
     )
     assert [call[0] for call in calls] == ["Pick:rotate face and axis", "Define Rotate:horn"]
     assert calls[0][1] == (
@@ -538,52 +538,15 @@ def test_create_rotate_profile_and_face() -> None:
         {
             "name": "x",
             "points": [[2, 0], [3, 0], [3, 1]],
-            "faces": ["component1:b:1"],
+            "face": "component1:b:1",
             "angle": 90,
         },
         {"name": "x", "angle": 90},
-        {"name": "x", "faces": ["component1:a:1", "component1:b:1"], "angle": 90},
-        {"name": "x", "faces": ["component1:a:1"], "angle": 90, "start_angle": 10},
+        {"name": "x", "face": "component1:a:1", "angle": 90, "start_angle": 10},
         {"name": "x", "points": [[2, 0], [3, 0]], "angle": 90},
     ):
         with pytest.raises(ValidationError):
             run_tool("geometry-create-rotate", {**BASE, **bad})
-
-
-def test_create_polygon_extrude() -> None:
-    square = [[0, 0], [1, 0], [1, 1], [0, 1]]
-    result, calls = run_tool(
-        "geometry-create-polygon-extrude",
-        {**BASE, "name": "plate", "points": square, "height": 2},
-    )
-    assert [call[0] for call in calls] == [
-        "New Curve:plate_curves",
-        "Define Polygon3D:plate_profile",
-        "Define Extrude:plate",
-    ]
-    assert calls[0][1] == 'Curve.NewCurve "plate_curves"'
-    poly = calls[1][1]
-    assert "  .Version 10" not in poly
-    assert '  .Name "plate_profile"' in poly
-    assert '  .Curve "plate_curves"' in poly
-    assert poly.count(".Point ") == 5
-    extrude = calls[2][1]
-    assert extrude.startswith("With ExtrudeCurve\n  .Reset\n")
-    assert '  .Thickness "2"' in extrude
-    assert '  .Curve "plate_curves:plate_profile"' in extrude
-
-    # Direction 'down' reverses the profile winding.
-    _, calls = run_tool(
-        "geometry-create-polygon-extrude",
-        {
-            **BASE,
-            "name": "plate",
-            "points": square,
-            "height": 2,
-            "extrude_direction": "down",
-        },
-    )
-    assert '  .Point "0", "1", "0"' in calls[1][1]
 
 
 def test_create_loft_and_hollow() -> None:
@@ -867,20 +830,31 @@ def test_transfer_tools() -> None:
         "geometry-import",
         {
             **BASE,
-            "file_format": "step",
-            "file_path": "C:/models/antenna.step",
+            "file_format": "stp",
+            "file_path": "C:/models/antenna.stp",
         },
     )
-    assert calls[0][0] == "Import STP: C:/models/antenna.step"
+    assert calls[0][0] == "Import STP: C:/models/antenna.stp"
     assert calls[0][1] == (
         "With STEP\n"
         "  .Reset\n"
-        '  .FileName "C:/models/antenna.step"\n'
+        '  .FileName "C:/models/antenna.stp"\n'
         '  .Healing "True"\n'
         "  .Read\n"
         "End With"
     )
     for fmt in ("stp", "sat", "dxf"):
+        with pytest.raises(ValidationError):
+            run_tool(
+                "geometry-import",
+                {**BASE, "file_format": fmt, "file_path": "C:/models/a.bin", "component": "antenna"},
+            )
+        with pytest.raises(ValidationError):
+            run_tool(
+                "geometry-import",
+                {**BASE, "file_format": fmt, "file_path": "C:/models/a.bin", "name": "antenna"},
+            )
+    for fmt in ("igs", "obj"):
         with pytest.raises(ValidationError):
             run_tool(
                 "geometry-import",
@@ -892,8 +866,45 @@ def test_transfer_tools() -> None:
         {**BASE, "file_format": "stl", "file_path": "C:/models/part.stl"},
     )
     assert calls[0][0] == "Import STL: C:/models/part.stl"
+    assert '  .Name "Import"' in calls[0][1]
     assert '  .Component "Import"' in calls[0][1]
     assert '  .ScaleToUnit "True"' in calls[0][1]
+
+    _, calls = run_tool(
+        "geometry-import",
+        {
+            **BASE,
+            "file_format": "stl",
+            "file_path": "C:/models/part.stl",
+            "name": "body",
+            "component": "antenna",
+        },
+    )
+    assert '  .Name "body"' in calls[0][1]
+    assert '  .Component "antenna"' in calls[0][1]
+
+    _, calls = run_tool(
+        "geometry-import",
+        {
+            **BASE,
+            "file_format": "igs",
+            "file_path": "C:/models/part.igs",
+            "name": "iges_part",
+        },
+    )
+    assert calls[0][0] == "Import IGS: C:/models/part.igs"
+    assert '  .Name "iges_part"' in calls[0][1]
+
+    _, calls = run_tool(
+        "geometry-import",
+        {
+            **BASE,
+            "file_format": "obj",
+            "file_path": "C:/models/part.obj",
+            "name": "obj_part",
+        },
+    )
+    assert '  .Name "obj_part"' in calls[0][1]
 
     _, calls = run_tool(
         "geometry-export",
@@ -901,7 +912,7 @@ def test_transfer_tools() -> None:
             **BASE,
             "file_format": "stl",
             "output": "C:/out/part.stl",
-            "component": "component1:antenna",
+            "solid": "component1:antenna",
         },
     )
     assert calls[0][0] == "Export STL: C:/out/part.stl"
@@ -917,7 +928,7 @@ def test_transfer_tools() -> None:
 
     _, calls = run_tool(
         "geometry-export",
-        {**BASE, "file_format": "step", "output": "C:/out/model.step"},
+        {**BASE, "file_format": "stp", "output": "C:/out/model.step"},
     )
     assert calls[0][0] == "Export STP: C:/out/model.step"
     assert calls[0][1] == (
@@ -938,6 +949,10 @@ def test_transfer_tools() -> None:
         {**BASE, "file_format": "dxf", "output": "x.dxf"},
         {**BASE, "file_format": "obj", "output": "x.obj"},
         {**BASE, "file_format": "stl", "output": "x.stl"},
+        {**BASE, "file_format": "stl", "output": "x.stl", "component": "component1"},
+        {**BASE, "file_format": "stl", "output": "x.stl", "solid": "antenna"},
+        {**BASE, "file_format": "stp", "output": "x.stp", "solid": "component1:antenna"},
+        {**BASE, "file_format": "stp", "output": "x.stp", "solid": "component1:antenna", "component": "component1"},
     ):
         with pytest.raises(ValidationError):
             run_tool("geometry-export", bad)

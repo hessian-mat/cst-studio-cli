@@ -4,9 +4,15 @@ from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
-from ..vba import dimension_expression, vba_escape, vba_int
+from ..vba import (
+    VbaValidationError,
+    dimension_expression,
+    validate_name,
+    vba_escape,
+    vba_int,
+)
 from .helper import execute_now, parse_kv_rows, query_line, to_scaler
-from .registry import Dimension, EntityRef, ProjectInput, ToolContext, tool
+from .registry import Dimension, EntityRef, PointSpec, ProjectInput, ToolContext, tool
 
 ResolveType = Literal["edge", "face"]
 PickType = Literal["edge", "face", "point"]
@@ -14,30 +20,39 @@ PickType = Literal["edge", "face", "point"]
 
 class PickResolveInput(ProjectInput):
     type: ResolveType = Field(description="Geometry element type to resolve: edge or face.")
-    solid: EntityRef = Field(description="Solid reference 'component:solid'.")
-    x: Dimension = Field(description="Global X coordinate of a point on the element.")
-    y: Dimension = Field(description="Global Y coordinate of a point on the element.")
-    z: Dimension = Field(description="Global Z coordinate of a point on the element.")
+    at: PointSpec = Field(
+        description="Point spec 'component:solid@x,y,z' on the element."
+    )
 
 
 class PickAddInput(ProjectInput):
     type: PickType = Field(description="What to pick: edge, face or point.")
+    at: PointSpec | None = Field(
+        default=None,
+        description="Edge/face point spec 'component:solid@x,y,z' (coordinate mode).",
+    )
     solid: EntityRef | None = Field(
         default=None,
-        description="Solid reference 'component:solid' (required for edge/face, unused for point).",
+        description="Solid reference 'component:solid' (id mode only).",
     )
-    x: Dimension | None = Field(default=None, description="Global X coordinate (coordinate mode).")
-    y: Dimension | None = Field(default=None, description="Global Y coordinate (coordinate mode).")
-    z: Dimension | None = Field(default=None, description="Global Z coordinate (coordinate mode).")
     id: int | None = Field(
         default=None,
         ge=0,
-        description="Edge or face id (id mode; alternative to x/y/z).",
+        description="Edge or face id (id mode).",
     )
     vertex: int | None = Field(
         default=None,
         ge=0,
         description="Start vertex id (edge id mode only).",
+    )
+    x: Dimension | None = Field(
+        default=None, description="Global X coordinate (type='point' only)."
+    )
+    y: Dimension | None = Field(
+        default=None, description="Global Y coordinate (type='point' only)."
+    )
+    z: Dimension | None = Field(
+        default=None, description="Global Z coordinate (type='point' only)."
     )
     clear: bool = Field(
         default=False,
@@ -51,24 +66,32 @@ class PickAddInput(ProjectInput):
             raise ValueError("x, y and z must be given together")
         has_coords = all(given)
         if self.type == "point":
-            if self.solid is not None:
-                raise ValueError("solid is not used with type='point'")
-            if self.id is not None or self.vertex is not None:
-                raise ValueError("id/vertex are not used with type='point'")
+            if self.at is not None:
+                raise ValueError("at is not used with type='point'; use x/y/z")
+            if self.solid is not None or self.id is not None or self.vertex is not None:
+                raise ValueError("solid/id/vertex are not used with type='point'")
             if not has_coords:
                 raise ValueError("x, y and z are required with type='point'")
             return self
+        if has_coords:
+            raise ValueError(
+                "x, y and z only apply to type='point'; use at 'component:solid@x,y,z'"
+            )
+        if self.at is not None and self.id is not None:
+            raise ValueError("use either at (coordinate mode) or id (id mode), not both")
+        if self.at is None and self.id is None:
+            raise ValueError(
+                "give at 'component:solid@x,y,z' (coordinate mode) or id (id mode)"
+            )
+        if self.at is not None:
+            if self.solid is not None or self.vertex is not None:
+                raise ValueError("solid/vertex only apply to id mode")
+            return self
         if self.solid is None:
-            raise ValueError(f"solid is required with type='{self.type}'")
-        if has_coords and self.id is not None:
-            raise ValueError("use either x/y/z (coordinate mode) or id (id mode), not both")
-        if not has_coords and self.id is None:
-            raise ValueError("give either x/y/z (coordinate mode) or id (id mode)")
+            raise ValueError(f"solid is required with id mode for type='{self.type}'")
         if self.type == "edge":
-            if self.id is not None and self.vertex is None:
+            if self.vertex is None:
                 raise ValueError("vertex is required with id mode for type='edge'")
-            if self.id is None and self.vertex is not None:
-                raise ValueError("vertex is only valid with id mode for type='edge'")
         elif self.vertex is not None:
             raise ValueError("vertex is only valid for type='edge'")
         return self
@@ -82,16 +105,61 @@ class PickClearInput(ProjectInput):
     pass
 
 
-def _solid_literal(solid: str) -> str:
+CLEAR_PICKS_STEP: tuple[str, str] = ("Clear picks", "Pick.ClearAllPicks")
+
+
+def solid_literal(solid: str) -> str:
     return '"' + vba_escape(solid, "solid") + '"'
 
 
-def _point_args(x: Any, y: Any, z: Any) -> str:
+def point_args(x: Any, y: Any, z: Any) -> str:
     return (
         f"{dimension_expression(x, 'x')}, "
         f"{dimension_expression(y, 'y')}, "
         f"{dimension_expression(z, 'z')}"
     )
+
+
+def parse_point_spec(spec: str) -> tuple[str, str, tuple[str, str, str]]:
+    ref, marker, coords = spec.partition("@")
+    parts = ref.split(":")
+    if not marker or len(parts) != 2:
+        raise VbaValidationError(f"point spec must be 'component:solid@x,y,z', got {spec!r}")
+    component, solid = parts
+    validate_name(component, "component")
+    validate_name(solid, "solid")
+    xyz = [part.strip() for part in coords.split(",")]
+    if len(xyz) != 3 or any(not part for part in xyz):
+        raise VbaValidationError(f"point coordinates must be 'x,y,z', got {coords!r}")
+    values = tuple(dimension_expression(part, "point coordinate") for part in xyz)
+    return component, solid, (values[0], values[1], values[2])
+
+
+def pick_face_line(component: str, solid: str, face_id: str = "1") -> str:
+    ref = f"{component}:{solid}"
+    return (
+        f'Pick.PickFaceFromId {solid_literal(ref)}, '
+        f'"{vba_escape(face_id, "face_id")}"'
+    )
+
+
+def pick_faces_code(faces: list[tuple[str, str, str]]) -> str:
+    lines = ["Pick.ClearAllPicks"]
+    lines.extend(
+        pick_face_line(component, solid, face_id)
+        for component, solid, face_id in faces
+    )
+    return "\n".join(lines)
+
+
+def pick_edges_code(edges: list[tuple[str, str, Any, Any, Any]]) -> str:
+    lines = ["Pick.ClearAllPicks"]
+    for component, solid, x, y, z in edges:
+        ref = f"{component}:{solid}"
+        lines.append(
+            f"Pick.PickEdgeFromPoint {solid_literal(ref)}, {point_args(x, y, z)}"
+        )
+    return "\n".join(lines)
 
 
 def _resolve_query(solid: str, kind: ResolveType, x: Any, y: Any, z: Any) -> str:
@@ -101,7 +169,7 @@ def _resolve_query(solid: str, kind: ResolveType, x: Any, y: Any, z: Any) -> str
             "Dim cstQPickId As Long",
             "On Error Resume Next",
             "Err.Clear",
-            f"cstQPickId = Pick.{function}({_solid_literal(solid)}, {_point_args(x, y, z)})",
+            f"cstQPickId = Pick.{function}({solid_literal(solid)}, {point_args(x, y, z)})",
             "If Err.Number = 0 Then",
             '  Debug.Print "id" & vbTab & CStr(cstQPickId)',
             "Else",
@@ -232,13 +300,15 @@ def _query_pick_state(ctx: ToolContext) -> dict[str, Any]:
     ),
 )
 def pick_resolve(args: PickResolveInput, ctx: ToolContext) -> dict[str, Any]:
-    element_id = resolve_element_id(ctx, args.solid, args.type, args.x, args.y, args.z)
+    component, solid_name, (x, y, z) = parse_point_spec(args.at)
+    solid_ref = f"{component}:{solid_name}"
+    element_id = resolve_element_id(ctx, solid_ref, args.type, x, y, z)
     if element_id < 0:
-        raise ValueError(f"could not resolve {args.type} on solid: {args.solid}")
+        raise ValueError(f"could not resolve {args.type} on solid: {solid_ref}")
     payload: dict[str, Any] = {
         "project_path": args.project_path,
         "type": args.type,
-        "solid": args.solid,
+        "solid": solid_ref,
     }
     payload[f"{args.type}_id"] = element_id
     return payload
@@ -256,35 +326,41 @@ def pick_add(args: PickAddInput, ctx: ToolContext) -> dict[str, Any]:
     lines: list[str] = []
     if args.clear:
         lines.append("Pick.ClearAllPicks")
+    solid_ref: str | None = None
+    px = py = pz = None
     if args.type == "point":
-        lines.append(
-            f"Pick.PickPointFromCoordinates {_point_args(args.x, args.y, args.z)}"
-        )
+        lines.append(f"Pick.PickPointFromCoordinates {point_args(args.x, args.y, args.z)}")
         count_key = "points"
-    elif args.type == "edge":
-        if args.id is not None:
-            lines.append(
-                f"Pick.PickEdgeFromId {_solid_literal(str(args.solid))}, "
-                f'"{vba_int(args.id, "id")}", "{vba_int(args.vertex, "vertex")}"'
-            )
-        else:
-            lines.append(
-                f"Pick.PickEdgeFromPoint {_solid_literal(str(args.solid))}, "
-                f"{_point_args(args.x, args.y, args.z)}"
-            )
-        count_key = "edges"
     else:
-        if args.id is not None:
-            lines.append(
-                f"Pick.PickFaceFromId {_solid_literal(str(args.solid))}, "
-                f'"{vba_int(args.id, "id")}"'
-            )
+        if args.at is not None:
+            component, solid_name, (px, py, pz) = parse_point_spec(args.at)
+            solid_ref = f"{component}:{solid_name}"
         else:
-            lines.append(
-                f"Pick.PickFaceFromPoint {_solid_literal(str(args.solid))}, "
-                f"{_point_args(args.x, args.y, args.z)}"
-            )
-        count_key = "faces"
+            solid_ref = str(args.solid)
+        if args.type == "edge":
+            if args.id is not None:
+                lines.append(
+                    f"Pick.PickEdgeFromId {solid_literal(solid_ref)}, "
+                    f'"{vba_int(args.id, "id")}", "{vba_int(args.vertex, "vertex")}"'
+                )
+            else:
+                lines.append(
+                    f"Pick.PickEdgeFromPoint {solid_literal(solid_ref)}, "
+                    f"{point_args(px, py, pz)}"
+                )
+            count_key = "edges"
+        else:
+            if args.id is not None:
+                lines.append(
+                    f"Pick.PickFaceFromId {solid_literal(solid_ref)}, "
+                    f'"{vba_int(args.id, "id")}"'
+                )
+            else:
+                lines.append(
+                    f"Pick.PickFaceFromPoint {solid_literal(solid_ref)}, "
+                    f"{point_args(px, py, pz)}"
+                )
+            count_key = "faces"
 
     executed = execute_now(ctx, args.project_path, "\n".join(lines), validate=True)
     after = _query_pick_state(ctx)
@@ -306,13 +382,13 @@ def pick_add(args: PickAddInput, ctx: ToolContext) -> dict[str, Any]:
         "entrypoint": executed["entrypoint"],
     }
 
-    if args.type in ("edge", "face") and args.id is None:
+    if args.type in ("edge", "face") and args.at is not None:
         try:
-            nearest = resolve_element_id(ctx, str(args.solid), args.type, args.x, args.y, args.z)
+            nearest = resolve_element_id(ctx, str(solid_ref), args.type, px, py, pz)
         except Exception:  # noqa: BLE001 - warning only, the pick already happened
             nearest = None
         picked_id = added["edge_id"] if args.type == "edge" else added["face_id"]
-        if nearest >= 0 and nearest != picked_id:
+        if nearest is not None and nearest >= 0 and nearest != picked_id:
             payload["warning"] = (
                 f"point may not lie on the picked {args.type}: picked "
                 f"{args.type} {picked_id}, nearest is {nearest}"
@@ -349,13 +425,20 @@ def pick_clear(args: PickClearInput, ctx: ToolContext) -> dict[str, Any]:
 
 
 __all__ = [
+    "CLEAR_PICKS_STEP",
     "PickAddInput",
-    "resolve_element_id",
     "PickClearInput",
     "PickListInput",
     "PickResolveInput",
+    "parse_point_spec",
     "pick_add",
     "pick_clear",
+    "pick_edges_code",
+    "pick_face_line",
+    "pick_faces_code",
     "pick_list",
     "pick_resolve",
+    "point_args",
+    "resolve_element_id",
+    "solid_literal",
 ]

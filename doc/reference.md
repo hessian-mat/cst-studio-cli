@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 147 commands across 21 groups. Every command accepts the
+`cst-cli` exposes 146 commands across 21 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -21,13 +21,13 @@ geometry-create-brick`).
 | [`docs`](#docs) | 3 | Offline CST help and VBA reference. |
 | [`doctor`](#doctor) | 1 | Diagnose the CST installation and environment. |
 | [`env`](#env) | 6 | CST installation, libraries and Design Environment processes. |
-| [`geometry`](#geometry) | 34 | Geometry creation, booleans, transforms and entity edits. |
+| [`geometry`](#geometry) | 33 | Geometry creation, booleans, transforms and entity edits. |
 | [`material`](#material) | 6 | Material library and material assignment. |
 | [`mesh`](#mesh) | 11 | Mesh settings, refinements and quality. |
 | [`monitor`](#monitor) | 6 | Field, far-field and probe monitors. |
 | [`parameter`](#parameter) | 5 | CST parameter reads and writes. |
 | [`pick`](#pick) | 4 | Coordinate-based picking and session selection state. |
-| [`port`](#port) | 8 | Waveguide, discrete, lumped and Floquet ports. |
+| [`port`](#port) | 8 | Waveguide, discrete (point/face), lumped, Floquet and plane-wave ports. |
 | [`project`](#project) | 17 | Project lifecycle and project-level settings. |
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
 | [`result`](#result) | 5 | Result listing, reads and exports. |
@@ -316,7 +316,6 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry create horn` | Create a horn segment from an outer and inner cone (cone subtraction). |
 | `geometry create loft` | Loft between two profiles; --mode selects loft or hollow. |
 | `geometry create polygon` | Define a 3D polygon curve from a list of points. |
-| `geometry create polygon-extrude` | Create a polygon profile and extrude it along an axis in one step. |
 | `geometry create rectangle` | Create a 2D rectangle on a curve in the CST project. |
 | `geometry create rotate` | Create a solid by rotating a 2D profile polygon or a picked face around an axis. |
 | `geometry create sphere` | Create a sphere. |
@@ -328,7 +327,7 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry insert` | Insert one solid into another (boolean insert). |
 | `geometry intersect` | Intersect two solids (boolean intersection). |
 | `geometry list` | List geometry entities from the verified working project. |
-| `geometry loft` | Loft between faces given with repeatable --faces 'component:name:face_id' or 'component:name@x,y,z' arguments. |
+| `geometry loft` | Loft between faces given with repeatable --faces 'component:solid:face_id' or 'component:solid@x,y,z' arguments. |
 | `geometry rename` | Rename a geometry entity. |
 | `geometry set-color` | Set the display color of a geometry entity. |
 | `geometry subtract` | Subtract one solid from another (boolean difference). |
@@ -451,7 +450,7 @@ Extrude a 2D profile polygon or picked faces into a 3D solid.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [x, y] coordinate pairs (profile mode). |
-| `--faces` | list[str] | `[]` | Faces to extrude as 'component:name:face_id' or 'component:name@x,y,z' (repeatable --faces); picked-face mode, cannot be combined with points. |
+| `--faces` | list[str] | `[]` | Faces to extrude as 'component:solid:face_id' or 'component:solid@x,y,z' (repeatable --faces); picked-face mode, cannot be combined with points. |
 | `--height` | number or expression | - | Extrusion height (required; parameter expressions allowed). |
 | `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
 | `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
@@ -472,7 +471,7 @@ Create a planar face from a closed curve.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--component` | str | "component1" | Component name. |
 | `--name` | str | required | Face name. |
-| `--curves` | list[str] | required | Closed curve reference: 'container:item' or a curve name. |
+| `--curve` | str | required | Closed curve reference: 'container:item' or a curve name. |
 
 ### geometry create horn
 
@@ -526,26 +525,6 @@ Define a 3D polygon curve from a list of points.
 | `--curve-container` | str | "Curves" | Curve container name. |
 | `--points` | JSON array | required | 3D polygon points [x, y, z] (numbers or expressions). |
 
-### geometry create polygon-extrude
-
-Create a polygon profile and extrude it along an axis in one step.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--name` | str | required | Solid name. |
-| `--component` | str | "component1" | Component name. |
-| `--material` | str | "PEC" | Material name. |
-| `--points` | JSON array | required | Profile polygon as [x, y] coordinate pairs. |
-| `--height` | number or expression | required | Extrusion thickness. |
-| `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
-| `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
-| `--y-offset` | number or expression | 0 | Base-plane position on Y (only for axis='y'). |
-| `--z-offset` | number or expression | 0 | Base-plane position on Z (only for axis='z'). |
-| `--holes` | JSON array | `[]` | Optional hole polygons, extruded and subtracted. |
-| `--extrude-direction` | choice: up, down | "up" | Extrusion direction along the axis. |
-| `--curve-container` | str | - | Curve container name (default '<name>_curves'). |
-
 ### geometry create rectangle
 
 Create a 2D rectangle on a curve in the CST project.
@@ -571,7 +550,7 @@ Create a solid by rotating a 2D profile polygon or a picked face around an axis.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [u, v] coordinate pairs in the rotation plane (profile mode): u along the radial vector, v along the rotation axis. |
-| `--faces` | list[str] | `[]` | Face to rotate as 'component:name:face_id' or 'component:name@x,y,z' (exactly one face; picked-face mode), cannot be combined with points. |
+| `--face` | str | - | Face to rotate as 'component:solid:face_id' or 'component:solid@x,y,z' (picked-face mode), cannot be combined with points. |
 | `--angle` | number or expression | required | Rotation angle in degrees. |
 | `--axis` | choice: x, y, z | "z" | Rotation axis direction, through the origin point. |
 | `--origin-x` | number or expression | 0 | Rotation origin / axis point X. |
@@ -657,7 +636,8 @@ Export the model or a component to a CAD format.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--file-format` | choice: stl, sat, stp, igs, nas | required | CAD format: stl, sat, stp (STEP), igs (IGES), or nas (NASTRAN). |
 | `--output` | str | required | Output CAD file path. |
-| `--component` | str | - | Component name, or component:solid for STL export. |
+| `--component` | str | - | Component name to export (non-STL formats); omit to export the whole model. |
+| `--solid` | str | - | Solid reference 'component:solid' to export (STL only). |
 
 ### geometry import
 
@@ -668,7 +648,8 @@ Import a CAD file (STEP, IGES, STL, SAT, DXF, OBJ) into the project.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--file-format` | choice: sat, stp, stl, igs, dxf, obj | required | CAD format: sat, stp (STEP), stl, igs (IGES), dxf, or obj. |
 | `--file-path` | str | required | Path to the CAD file to import. |
-| `--component` | str | - | Component name for STL, IGES and OBJ imports; omit for STEP, SAT and DXF. |
+| `--name` | str | - | Imported object name (STL, IGES and OBJ); default 'Import'. |
+| `--component` | str | - | Target component name (STL only); default uses the object name. |
 
 ### geometry insert
 
@@ -698,11 +679,11 @@ List geometry entities from the verified working project.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--component` | str | - | Optional component filter (case-insensitive). |
-| `--include-details` | bool | false | Include solid/sheet type, volume, material and bounding box. |
+| `--details` | bool | false | Include solid/sheet type, volume, material and bounding box. |
 
 ### geometry loft
 
-Loft between faces given with repeatable --faces 'component:name:face_id' or 'component:name@x,y,z' arguments.
+Loft between faces given with repeatable --faces 'component:solid:face_id' or 'component:solid@x,y,z' arguments.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -710,7 +691,7 @@ Loft between faces given with repeatable --faces 'component:name:face_id' or 'co
 | `--name` | str | required | Loft solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--faces` | list[str] | required | Faces to loft as 'component:name:face_id' or 'component:name@x,y,z' (repeatable --faces). |
+| `--faces` | list[str] | required | Faces to loft as 'component:solid:face_id' or 'component:solid@x,y,z' (repeatable --faces). |
 | `--tangency` | int | 0 | Loft tangency. |
 | `--minimize-twist` | bool | true | Minimize twist between faces. |
 
@@ -909,7 +890,6 @@ Create a custom material: basic, lossy metal, anisotropic, or a dispersive model
 | `--saturation-magnetization-ka-m` | float | - | Ferrite saturation magnetization in kA/m. |
 | `--linewidth-oe` | float | - | Ferrite linewidth in Oe. |
 | `--applied-field-ka-m` | float | 0.0 | Ferrite applied field in kA/m. |
-| `--field-direction` | choice: z | "z" | Ferrite field direction (only 'z' is supported by the gyrotropic model). |
 | `--temp-coeff-epsilon-ppm-k` | float | 0.0 | Temperature coefficient of epsilon. |
 | `--temp-coeff-conductivity` | float | 0.0 | Temperature coefficient of conductivity. |
 | `--reference-temp-c` | float | 25.0 | Reference temperature in Celsius. |
@@ -1158,7 +1138,7 @@ Set a field probe at a specified position.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--field-type` | choice: E, H | required | Probe field type. |
+| `--quantity` | choice: E, H | required | Field quantity to probe. |
 | `--x` | number or expression | required | Probe X position. |
 | `--y` | number or expression | required | Probe Y position. |
 | `--z` | number or expression | required | Probe Z position. |
@@ -1240,12 +1220,13 @@ Add an edge, face or point to the active CST selection by coordinate or id (sess
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--type` | choice: edge, face, point | required | What to pick: edge, face or point. |
-| `--solid` | str | - | Solid reference 'component:solid' (required for edge/face, unused for point). |
-| `--x` | number or expression | - | Global X coordinate (coordinate mode). |
-| `--y` | number or expression | - | Global Y coordinate (coordinate mode). |
-| `--z` | number or expression | - | Global Z coordinate (coordinate mode). |
-| `--id` | int | - | Edge or face id (id mode; alternative to x/y/z). |
+| `--at` | str | - | Edge/face point spec 'component:solid@x,y,z' (coordinate mode). |
+| `--solid` | str | - | Solid reference 'component:solid' (id mode only). |
+| `--id` | int | - | Edge or face id (id mode). |
 | `--vertex` | int | - | Start vertex id (edge id mode only). |
+| `--x` | number or expression | - | Global X coordinate (type='point' only). |
+| `--y` | number or expression | - | Global Y coordinate (type='point' only). |
+| `--z` | number or expression | - | Global Z coordinate (type='point' only). |
 | `--clear` | bool | false | Clear existing picks before adding this one. |
 
 ### pick clear
@@ -1272,21 +1253,18 @@ Resolve the nearest edge or face id at a global coordinate on a solid (read-only
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--type` | choice: edge, face | required | Geometry element type to resolve: edge or face. |
-| `--solid` | str | required | Solid reference 'component:solid'. |
-| `--x` | number or expression | required | Global X coordinate of a point on the element. |
-| `--y` | number or expression | required | Global Y coordinate of a point on the element. |
-| `--z` | number or expression | required | Global Z coordinate of a point on the element. |
+| `--at` | str | required | Point spec 'component:solid@x,y,z' on the element. |
 
 ## port
 
-Waveguide, discrete, lumped and Floquet ports.
+Waveguide, discrete (point/face), lumped, Floquet and plane-wave ports.
 
 | Command | Description |
 | --- | --- |
 | `port create discrete` | Add a discrete (lumped) port between two points. |
+| `port create discrete-face` | Add a discrete face port between two picked edges of solids. |
 | `port create floquet` | Add a Floquet port for periodic structures. |
 | `port create lumped` | Add a lumped R, L, C, or RLC element between two points. |
-| `port create multipin` | Add a waveguide port with multiple mode monitoring. |
 | `port create plane-wave` | Add a plane-wave excitation with direction and polarization. |
 | `port create waveguide` | Define a waveguide port on a boundary face. |
 | `port delete` | Delete a port by its number. |
@@ -1302,12 +1280,40 @@ Add a discrete (lumped) port between two points.
 | `--port-number` | int | required | Port number. |
 | `--port-type` | choice: s_parameter, voltage, current | "s_parameter" | Discrete port type. |
 | `--impedance` | float | 50.0 | Reference impedance in ohms. |
+| `--voltage-amplitude` | float | 1.0 | Voltage amplitude (voltage type). |
+| `--current-amplitude` | float | 1.0 | Current amplitude (current type). |
+| `--monitor` | bool | true | Monitor voltage and current of the port. |
+| `--radius` | float | 0.01 | Discrete port radius. |
 | `--x1` | number or expression | required | Start point X. |
 | `--y1` | number or expression | required | Start point Y. |
 | `--z1` | number or expression | required | Start point Z. |
 | `--x2` | number or expression | required | End point X. |
 | `--y2` | number or expression | required | End point Y. |
 | `--z2` | number or expression | required | End point Z. |
+
+### port create discrete-face
+
+Add a discrete face port between two picked edges of solids.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--port-number` | int | required | Port number. |
+| `--port-type` | choice: s_parameter, voltage, current | "s_parameter" | Discrete face port type. |
+| `--impedance` | float | 50.0 | Reference impedance in ohms. |
+| `--voltage-amplitude` | float | 1.0 | Voltage amplitude (voltage type). |
+| `--current-amplitude` | float | 1.0 | Current amplitude (current type). |
+| `--monitor` | bool | true | Monitor voltage and current of the port. |
+| `--center-edge` | bool | true | Excite at the center edge of the port. |
+| `--local-coordinates` | bool | false | Use local coordinates. |
+| `--invert-direction` | bool | false | Reverse the orientation of the port. |
+| `--use-projection` | bool | false | Project one picked edge onto the other. |
+| `--reverse-projection` | bool | false | Project the second picked edge onto the first. |
+| `--face-type` | choice: linear, curved | "linear" | Port face geometry: linear or curved. |
+| `--allow-full-size` | bool | true | Let the active port area extend over the complete port face (tetrahedral frequency-domain solver). |
+| `--label` | str | "" | Optional port label. |
+| `--edge1` | str | required | First port edge as 'component:solid@x,y,z' (a point on the edge). |
+| `--edge2` | str | required | Second port edge as 'component:solid@x,y,z' (a point on the edge). |
 
 ### port create floquet
 
@@ -1335,23 +1341,6 @@ Add a lumped R, L, C, or RLC element between two points.
 | `--x2` | number or expression | required | End point X. |
 | `--y2` | number or expression | required | End point Y. |
 | `--z2` | number or expression | required | End point Z. |
-
-### port create multipin
-
-Add a waveguide port with multiple mode monitoring.
-
-| Flag | Type | Default | Description |
-| --- | --- | --- | --- |
-| `--project-path` | str | required | Path to the target .cst project. |
-| `--port-number` | int | required | Port number. |
-| `--orientation` | choice: xmin, xmax, ymin, ymax, zmin, zmax | required | Port orientation face. |
-| `--x-min` | number or expression | required | X range minimum. |
-| `--x-max` | number or expression | required | X range maximum. |
-| `--y-min` | number or expression | required | Y range minimum. |
-| `--y-max` | number or expression | required | Y range maximum. |
-| `--z-min` | number or expression | required | Z range minimum. |
-| `--z-max` | number or expression | required | Z range maximum. |
-| `--num-modes` | int | 1 | Number of modes. |
 
 ### port create plane-wave
 
@@ -1401,6 +1390,7 @@ List regular and Floquet ports defined in the current project.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
+| `--details` | bool | false | Include label, center, face-port type/size and discrete-face-port properties for each port number. |
 
 ## project
 

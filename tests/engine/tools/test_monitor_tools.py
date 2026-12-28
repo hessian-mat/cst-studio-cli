@@ -115,7 +115,7 @@ def test_monitor_create_farfield_and_field() -> None:
 
 
 def test_monitor_probe_delete_list() -> None:
-    _, ex = run("monitor probe set", {"field_type": "H", "x": 1, "y": 2, "z": "z0"})
+    _, ex = run("monitor probe set", {"quantity": "H", "x": 1, "y": 2, "z": "z0"})
     assert ex.history[0][0] == "SetHProbe"
     assert last_code(ex) == (
         "Probe.Reset\n"

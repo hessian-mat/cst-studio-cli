@@ -244,7 +244,7 @@ def test_face_spec_coordinate_resolution() -> None:
 
     result, ex = run(
         "geometry create rotate",
-        {**BASE, "name": "knob", "faces": ["component1:box@0.5,0.5,1"], "angle": 90},
+        {**BASE, "name": "knob", "face": "component1:box@0.5,0.5,1", "angle": 90},
         rows,
     )
     assert [step["history_name"] for step in result["steps"]] == [

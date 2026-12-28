@@ -128,7 +128,7 @@ def test_geometry_list_detail() -> None:
     )
     result, ex = run(
         "geometry list",
-        {**BASE, "include_details": True},
+        {**BASE, "details": True},
         query_rows=rows,
         project=FakeTreeProject(["Components\\FSS\\yig"]),
     )

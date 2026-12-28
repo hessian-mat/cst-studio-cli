@@ -12,21 +12,12 @@ from ..core import install
 from ..settings import CstSettings
 from ..vba import VBABuilder, vba_escape
 from .helper import add_history, query_line, to_scaler
-from .registry import Name, ProjectInput, ToolContext, ToolInput, tool
+from .registry import EntityRef, Name, ProjectInput, ToolContext, ToolInput, tool
 
 _DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 _MATERIALS_DIR = _DATA_DIR / "materials"
 _MATERIAL_DB: dict[str, list[dict[str, Any]]] | None = None
 
-SolidRef = Annotated[
-    str,
-    StringConstraints(
-        pattern=(
-            r"^[A-Za-z_][A-Za-z0-9_ .-]{0,99}"
-            r":[A-Za-z_][A-Za-z0-9_ .-]{0,99}$"
-        )
-    ),
-]
 MaterialModel = Literal[
     "basic",
     "lossy_metal",
@@ -221,10 +212,6 @@ class MaterialCreateInput(ProjectInput):
     )
     linewidth_oe: float | None = Field(default=None, gt=0, description="Ferrite linewidth in Oe.")
     applied_field_ka_m: float = Field(default=0.0, ge=0, description="Ferrite applied field in kA/m.")
-    field_direction: Literal["z"] = Field(
-        default="z",
-        description="Ferrite field direction (only 'z' is supported by the gyrotropic model).",
-    )
     temp_coeff_epsilon_ppm_k: float = Field(default=0.0, description="Temperature coefficient of epsilon.")
     temp_coeff_conductivity: float = Field(default=0.0, description="Temperature coefficient of conductivity.")
     reference_temp_c: float = Field(default=25.0, description="Reference temperature in Celsius.")
@@ -245,7 +232,7 @@ class MaterialCreateInput(ProjectInput):
 
 
 class MaterialAssignInput(ProjectInput):
-    solid: SolidRef = Field(description="Solid reference 'component:solid'.")
+    solid: EntityRef = Field(description="Solid reference 'component:solid'.")
     material: Name = Field(description="Material name.")
 
 
@@ -920,7 +907,6 @@ __all__ = [
     "MaterialListInput",
     "MaterialLoadInput",
     "MaterialModel",
-    "SolidRef",
     "material_assign",
     "material_create",
     "material_create_vba",

@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+from pydantic import ValidationError
+
 
 from cst_studio_cli.engine.tools.registry import ToolContext, get_tool
 from cst_studio_cli.engine.vba import validate_vba_input
@@ -14,11 +17,19 @@ class FakeResult:
 
 
 class FakeExecutor:
-    def __init__(self, query_rows: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        query_rows: list[str] | None = None,
+        query_responses: list[list[str]] | None = None,
+    ) -> None:
         self.history: list[tuple[str, str]] = []
         self.immediate: list[str] = []
         self.queries: list[str] = []
         self.query_rows = list(query_rows or [])
+        self.query_responses = (
+            [list(rows) for rows in query_responses] if query_responses else None
+        )
+        self._query_index = 0
 
     def add_history(self, code: str, *, label: str | None = None, **_kwargs: object) -> FakeResult:
         self.history.append((label or "", code))
@@ -30,15 +41,25 @@ class FakeExecutor:
 
     def query(self, code: str, **_kwargs: object) -> list[str]:
         self.queries.append(code)
+        if self.query_responses is not None:
+            index = min(self._query_index, len(self.query_responses) - 1)
+            self._query_index += 1
+            return list(self.query_responses[index])
         return list(self.query_rows)
 
 
-def run(name: str, payload: dict, *, query_rows: list[str] | None = None):
+def run(
+    name: str,
+    payload: dict,
+    *,
+    query_rows: list[str] | None = None,
+    query_responses: list[list[str]] | None = None,
+):
     tool_def = get_tool(name)
     args = tool_def.input_model.model_validate(
         {"project_path": "demo.cst", **payload}
     )
-    executor = FakeExecutor(query_rows=query_rows)
+    executor = FakeExecutor(query_rows=query_rows, query_responses=query_responses)
     result = tool_def.handler(args, ToolContext(executor=executor))
     for _, code in executor.history:
         validate_vba_input(code)
@@ -130,7 +151,7 @@ def test_port_create_waveguide_discrete_lumped() -> None:
     assert '  .SetType "rlcparallel"' in last_code(ex)
 
 
-def test_port_plane_wave_floquet_multipin_list_delete() -> None:
+def test_port_plane_wave_floquet_list_delete() -> None:
     _, ex = run("port create plane-wave", {})
     assert ex.history[0][0] == "Add Plane Wave"
     assert last_code(ex) == (
@@ -160,23 +181,6 @@ def test_port_plane_wave_floquet_multipin_list_delete() -> None:
     code = last_code(ex)
     assert '  .Port "Zmin"' in code
     assert ".Reset" not in code
-
-    _, ex = run(
-        "port create multipin",
-        {
-            "port_number": 3,
-            "orientation": "xmin",
-            "x_min": 0, "x_max": 1,
-            "y_min": 0, "y_max": 2,
-            "z_min": 0, "z_max": 3,
-        },
-    )
-    code = last_code(ex)
-    assert '  .PortNumber "3"' in code
-    assert '  .Orientation "xmin"' in code
-    assert '  .Xrange "0", "1"' in code
-    assert '  .NumberOfModes "1"' in code
-    assert ".Coordinates" not in code
 
     result, ex = run(
         "port list", {}, query_rows=["port\t1", "port\t2", "noise"]
@@ -214,3 +218,173 @@ def test_port_plane_wave_floquet_multipin_list_delete() -> None:
         "  .Delete 3\n"
         "End With"
     )
+
+
+def test_port_create_discrete_face() -> None:
+    result, ex = run(
+        "port create discrete-face",
+        {
+            "port_number": 1,
+            "port_type": "s_parameter",
+            "impedance": 50,
+            "monitor": True,
+            "center_edge": True,
+            "edge1": "ground:ground@-Lcpw,0,-t",
+            "edge2": "ground:ground@-Lcpw-Wg,0,-t",
+        },
+    )
+    assert [label for label, _ in ex.history] == [
+        "Pick:discrete face port edges",
+        "Define Discrete Face Port:1",
+        "Clear picks",
+    ]
+    assert ex.history[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickEdgeFromPoint "ground:ground", -Lcpw, 0, -t\n'
+        'Pick.PickEdgeFromPoint "ground:ground", -Lcpw-Wg, 0, -t'
+    )
+    assert ex.history[1][1] == (
+        "With DiscreteFacePort\n"
+        "  .Reset\n"
+        '  .PortNumber "1"\n'
+        '  .Label ""\n'
+        '  .Type "Sparameter"\n'
+        '  .Impedance "50"\n'
+        '  .VoltageAmplitude "1"\n'
+        '  .CurrentAmplitude "1"\n'
+        '  .Monitor "True"\n'
+        '  .CenterEdge "True"\n'
+        '  .SetP1 "True", "-Lcpw", "0", "-t"\n'
+        '  .SetP2 "True", "-Lcpw-Wg", "0", "-t"\n'
+        '  .LocalCoordinates "False"\n'
+        '  .InvertDirection "False"\n'
+        '  .UseProjection "False"\n'
+        '  .ReverseProjection "False"\n'
+        '  .FaceType "Linear"\n'
+        '  .AllowFullSize "True"\n'
+        "  .Create\n"
+        "End With"
+    )
+    assert ex.history[2][1] == "Pick.ClearAllPicks"
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:discrete face port edges",
+        "Define Discrete Face Port:1",
+        "Clear picks",
+    ]
+
+    _, ex = run(
+        "port create discrete-face",
+        {
+            "port_number": 2,
+            "port_type": "current",
+            "impedance": 75,
+            "voltage_amplitude": 2.5,
+            "current_amplitude": 0.5,
+            "monitor": False,
+            "center_edge": False,
+            "local_coordinates": True,
+            "invert_direction": True,
+            "use_projection": True,
+            "reverse_projection": True,
+            "face_type": "curved",
+            "allow_full_size": False,
+            "label": "feed",
+            "edge1": "component1:box@1,2,3",
+            "edge2": "component1:box@1,2,4",
+        },
+    )
+    code = ex.history[1][1]
+    assert '  .PortNumber "2"\n' in code
+    assert '  .Label "feed"\n' in code
+    assert '  .Type "Current"\n' in code
+    assert '  .Impedance "75"\n' in code
+    assert '  .VoltageAmplitude "2.5"\n' in code
+    assert '  .CurrentAmplitude "0.5"\n' in code
+    assert '  .Monitor "False"\n' in code
+    assert '  .CenterEdge "False"\n' in code
+    assert '  .SetP1 "True", "1", "2", "3"\n' in code
+    assert '  .SetP2 "True", "1", "2", "4"\n' in code
+    assert '  .LocalCoordinates "True"\n' in code
+    assert '  .InvertDirection "True"\n' in code
+    assert '  .UseProjection "True"\n' in code
+    assert '  .ReverseProjection "True"\n' in code
+    assert '  .FaceType "Curved"\n' in code
+    assert '  .AllowFullSize "False"\n' in code
+    assert ex.history[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickEdgeFromPoint "component1:box", 1, 2, 3\n'
+        'Pick.PickEdgeFromPoint "component1:box", 1, 2, 4'
+    )
+
+    for bad in (
+        {"port_number": 1, "edge1": "ground:ground", "edge2": "ground:ground@0,0,0"},
+        {"port_number": 1, "edge1": "ground:ground@0,0", "edge2": "ground:ground@0,0,0"},
+        {"port_number": 1, "edge1": "ground@0,0,0", "edge2": "ground:ground@0,0,0"},
+        {"port_number": 1, "port_type": "lumped", "edge1": "a:b@0,0,0", "edge2": "a:b@0,0,1"},
+        {"port_number": 1, "edge1": "a:b@0,0,0"},
+    ):
+        with pytest.raises(ValidationError):
+            run("port create discrete-face", bad)
+
+
+def test_port_list_details() -> None:
+    basic = ["port\t1"]
+    detail = "port\t1\tfeed\t-32.3\t0\t-0.035\t4\t2.6\t0.6\tSParameter\t50\tTrue"
+    result, ex = run(
+        "port list", {"details": True}, query_responses=[basic, [detail]]
+    )
+    assert result["ports"] == [1]
+    assert result["details"] == [
+        {
+            "port": 1,
+            "label": "feed",
+            "center": [-32.3, 0.0, -0.035],
+            "face_port_type": 4,
+            "size1": 2.6,
+            "size2": 0.6,
+            "type": "SParameter",
+            "impedance": 50.0,
+            "monitor": True,
+        }
+    ]
+    assert "Port.StartPortNumberIteration()" in ex.queries[0]
+    assert "GetPortCenterCoordinates" in ex.queries[1]
+    assert "GetFacePortTypeAndSize" in ex.queries[1]
+    assert "DiscreteFacePort.GetProperties" in ex.queries[1]
+
+    # Non-face port row: no face-port type/size and no face properties.
+    result, _ = run(
+        "port list",
+        {"details": True},
+        query_responses=[basic, ["port\t2\t\t1\t2\t3\t0\t0\t0\t\t0\tFalse"]],
+    )
+    row = result["details"][0]
+    assert row["face_port_type"] is None
+    assert row["size1"] is None
+    assert row["size2"] is None
+    assert row["type"] is None
+    assert row["impedance"] is None
+    assert row["monitor"] is None
+
+
+def test_port_create_discrete_options() -> None:
+    _, ex = run(
+        "port create discrete",
+        {
+            "port_number": 2,
+            "port_type": "s_parameter",
+            "impedance": 75,
+            "voltage_amplitude": 2.0,
+            "current_amplitude": 0.5,
+            "monitor": False,
+            "radius": 0.05,
+            "x1": 0, "y1": 0, "z1": 0,
+            "x2": 0, "y2": 0, "z2": 1,
+        },
+    )
+    code = last_code(ex)
+    assert '  .Impedance "75"\n' in code
+    assert '  .Voltage "2"\n' in code
+    assert '  .Current "0.5"\n' in code
+    assert '  .Monitor "False"\n' in code
+    assert '  .Radius "0.05"\n' in code

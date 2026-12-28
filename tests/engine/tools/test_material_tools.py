@@ -359,7 +359,7 @@ def test_material_load_assign_delete(tmp_path: Path, monkeypatch) -> None:
     assert ex.history[0][0] == "change material: component1:patch"
     assert ex.history[0][1] == 'Solid.ChangeMaterial "component1:patch", "FR4"'
     with pytest.raises(ValidationError):
-        run("material assign", {**BASE, "solid": "patch", "material": "FR4"})
+        run("material assign", {**BASE, "solid": "1bad", "material": "FR4"})
 
     _, ex = run("material delete", {**BASE, "name": "FR4"})
     assert ex.history[0][0] == "delete material: FR4"
@@ -507,7 +507,6 @@ def test_material_create_anisotropic_and_dispersive() -> None:
             "saturation_magnetization_ka_m": 140,
             "linewidth_oe": 50,
             "applied_field_ka_m": 100,
-            "field_direction": "z",
         },
     )
     code = ex.history[0][1]
@@ -517,20 +516,6 @@ def test_material_create_anisotropic_and_dispersive() -> None:
     assert '  .DispCoeff2Mu "1759.29"' in code
     assert '  .DispCoeff3Mu "50"' in code
     assert '  .DispCoeff4Mu "1256.64"' in code
-    with pytest.raises(ValueError):
-        run(
-            "material create",
-            {
-                **BASE,
-                "name": "fer_x",
-                "model": "ferrite",
-                "epsilon": 10,
-                "saturation_magnetization_ka_m": 140,
-                "linewidth_oe": 50,
-                "applied_field_ka_m": 100,
-                "field_direction": "x",
-            },
-        )
 
     _, ex = run(
         "material create",

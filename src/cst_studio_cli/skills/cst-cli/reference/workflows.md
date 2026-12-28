@@ -67,16 +67,16 @@ cst-cli geometry create cylinder --project-path D:/work/patch.cst --name via \
 cst-cli geometry create component --project-path D:/work/patch.cst --name feed
 
 # Picked-face extrude and rotate (the Pick commands are embedded in the history step;
-# a face spec is 'component:name:face_id' or 'component:name@x,y,z' resolved at run time)
+# a face spec is 'component:solid:face_id' or 'component:solid@x,y,z' resolved at run time)
 cst-cli geometry create extrude --project-path D:/work/patch.cst --name post \
   --faces component1:patch:1 --height 2
 cst-cli geometry create rotate --project-path D:/work/patch.cst --name knob \
   --points "[[2,0],[3,0],[3,1],[2,1]]" --angle 90 --axis z
 cst-cli geometry create rotate --project-path D:/work/patch.cst --name horn \
-  --faces component1:patch:1 --angle 180 --axis z --origin-x 0
+  --face component1:patch:1 --angle 180 --axis z --origin-x 0
 
 # Inspect and validate
-cst-cli geometry list --project-path D:/work/patch.cst --include-details true
+cst-cli geometry list --project-path D:/work/patch.cst --details true
 cst-cli geometry validate --project-path D:/work/patch.cst --solid patch
 
 # Booleans (solids are 'component:solid')
@@ -98,13 +98,14 @@ cst-cli geometry import --project-path D:/work/patch.cst --file-format stp --fil
 ```
 
 `geometry export` supports `stl`, `sat`, `stp`, `igs` and `nas`; OBJ is import-only. STL
-export writes one solid, so pass `--component component:solid`. `geometry import` accepts
-`--component` only for `stl`, `igs` and `obj`; omit it for `stp`, `sat` and `dxf`.
-`geometry create face --curves` takes one closed curve reference (`Curves:rect1` or
+export writes one solid, so pass `--solid component:solid`. `geometry import` accepts
+`--name` (object name) for `stl`, `igs` and `obj`, and `--component` for `stl` only;
+omit both for `stp`, `sat` and `dxf`.
+`geometry create face --curve` takes one closed curve reference (`Curves:rect1` or
 `container:item`).
 
 The geometry group also covers cones, spheres, tori, elliptical cylinders, wires,
-2D rectangles and polygons, analytical curves, faces, extrudes, polygon-extrudes, lofts,
+2D rectangles and polygons, analytical curves, faces, extrudes, lofts,
 horns, unions/intersections/inserts, mirrors and scaling. See the `geometry` section of
 `cst-cli tool list`. `geometry validate` rejects sheets, hybrid objects and solids
 with zero volume; pass `--check-intersections true` to detect overlaps or cell overflow.
@@ -140,9 +141,9 @@ closes. Tools that need picks for history steps embed their own `Pick.*` command
 
 ```shell
 cst-cli pick resolve --project-path D:/work/patch.cst --type edge \
-  --solid ground:ground --x=-32 --y 0 --z=-0.035
+  --at "ground:ground@-32,0,-0.035"
 cst-cli pick add --project-path D:/work/patch.cst --type face \
-  --solid ground:ground --x 20 --y 0 --z=-0.035
+  --at "ground:ground@20,0,-0.035"
 cst-cli pick add --project-path D:/work/patch.cst --type point --x 1 --y 2 --z 3
 cst-cli pick add --project-path D:/work/patch.cst --type edge \
   --solid ground:ground --id 140 --vertex 90
@@ -150,13 +151,14 @@ cst-cli pick list --project-path D:/work/patch.cst
 cst-cli pick clear --project-path D:/work/patch.cst
 ```
 
-- `pick resolve` is read-only: it returns the nearest edge/face id at a global coordinate
-  (a point that is not on the element still resolves to the nearest one).
+- `pick resolve` is read-only: it returns the nearest edge/face id at the point given as
+  `--at "component:solid@x,y,z"` (a point that is not on the element still resolves to
+  the nearest one).
 - Coordinate picks use `Pick.PickEdgeFromPoint`/`PickFaceFromPoint` (global coordinates,
-  parameter expressions allowed); id picks use `PickEdgeFromId` (needs `--vertex`, the
-  edge start vertex id) or `PickFaceFromId`. `pick add` returns the picked ids and warns
-  when the nearest id at the coordinate differs from the picked one.
-- Use `pick resolve` to find `component:name:face_id` values for `geometry loft --face`.
+  parameter expressions allowed); id picks use `--solid` with `--id` (`PickEdgeFromId`,
+  needs `--vertex`, the edge start vertex id) or `PickFaceFromId`. `pick add` returns the
+  picked ids and warns when the nearest id at the coordinate differs from the picked one.
+- Use `pick resolve` to find `component:solid:face_id` values for `geometry loft --faces`.
 
 ## Ports and boundaries
 
@@ -165,6 +167,10 @@ cst-cli port create waveguide --project-path D:/work/patch.cst --port-number 1 \
   --orientation zmin --x-min=-L/2 --x-max=L/2 --y-min=-W/2 --y-max=W/2 --z-min 0 --z-max 0
 cst-cli port create discrete --project-path D:/work/patch.cst --port-number 2 \
   --x1 0 --y1 0 --z1 0 --x2 0 --y2 0 --z2 1.6
+# discrete face port between two edges (edge spec: component:solid@x,y,z, a point on the edge)
+cst-cli port create discrete-face --project-path D:/work/patch.cst --port-number 3 \
+  --port-type s_parameter --impedance 50 \
+  --edge1 "component1:strip@0,0,0" --edge2 "component1:strip@1,0,0"
 cst-cli port list --project-path D:/work/patch.cst
 cst-cli port delete --project-path D:/work/patch.cst --port-number 2
 
@@ -180,8 +186,8 @@ cst-cli boundary periodic --project-path D:/work/patch.cst --phase-x-deg 0 --pha
 
 Boundary type choices for each face: `electric`, `magnetic`, `tangential`, `normal`, `open`,
 `expanded_open`, `periodic`, `conducting_wall`, `unit_cell`. Symmetries: `none`, `electric`,
-`magnetic`. Ports also cover lumped RLC elements, plane-wave excitation, Floquet and
-multipin waveguide ports (`port create ...`).
+`magnetic`. Ports also cover lumped RLC elements, plane-wave excitation and Floquet
+ports (`port create ...`).
 
 ## Mesh
 

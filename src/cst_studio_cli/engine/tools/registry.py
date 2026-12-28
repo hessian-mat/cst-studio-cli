@@ -69,15 +69,25 @@ EntityRef = Annotated[
         pattern=r"^[A-Za-z_][A-Za-z0-9_ .-]{0,99}(?::[A-Za-z_][A-Za-z0-9_ .-]{0,99})?$"
     ),
 ]
+_ELEMENT_REF_PATTERN = (
+    r"^[A-Za-z_][A-Za-z0-9_ .-]{0,99}"
+    r":[A-Za-z_][A-Za-z0-9_ .-]{0,99}"
+)
+_POINT_SUFFIX_PATTERN = r"@[^:@\r\n]+,[^:@\r\n]+,[^:@\r\n]+"
 FaceSpec = Annotated[
     str,
     StringConstraints(
         pattern=(
-            r"^[A-Za-z_][A-Za-z0-9_ .-]{0,99}"
-            r":[A-Za-z_][A-Za-z0-9_ .-]{0,99}"
-            r"(?::[A-Za-z0-9_.-]{1,64}|@[^:@\r\n]+,[^:@\r\n]+,[^:@\r\n]+)$"
+            _ELEMENT_REF_PATTERN
+            + r"(?::[A-Za-z0-9_.-]{1,64}|"
+            + _POINT_SUFFIX_PATTERN
+            + r")$"
         )
     ),
+]
+PointSpec = Annotated[
+    str,
+    StringConstraints(pattern=_ELEMENT_REF_PATTERN + _POINT_SUFFIX_PATTERN + r"$"),
 ]
 
 
@@ -206,6 +216,7 @@ __all__ = [
     "EntityRef",
     "FaceSpec",
     "Name",
+    "PointSpec",
     "NonNegativeDimension",
     "PositiveDimension",
     "ProjectInput",

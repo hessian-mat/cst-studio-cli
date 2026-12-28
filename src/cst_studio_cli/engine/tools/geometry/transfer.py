@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
 from ...vba import VBABuilder
 from ..helper import add_history
@@ -23,39 +23,40 @@ _EXPORT_OBJECTS = {
     "igs": "IGES",
     "nas": "NASTRAN",
 }
-_FORMAT_ALIASES = {
-    "step": "stp",
-    "iges": "igs",
-    "nastran": "nas",
-    "stereolithography": "stl",
-}
-
-
 def import_cad_block(
-    file_path: str, fmt: str, component: str | None = None
+    file_path: str,
+    fmt: str,
+    name: str | None = None,
+    component: str | None = None,
 ) -> str:
     builder = VBABuilder(_IMPORT_OBJECTS[fmt]).call("Reset").set("FileName", file_path)
     if fmt == "stl":
-        name = component or "Import"
-        builder.set("Name", name).set("Component", name).set("ScaleToUnit", "True")
+        object_name = name or component or "Import"
+        component_name = component or name or "Import"
+        builder.set("Name", object_name).set("Component", component_name).set(
+            "ScaleToUnit", "True"
+        )
     elif fmt in {"igs", "obj"}:
-        builder.set("Name", component or "Import")
+        builder.set("Name", name or "Import")
     elif fmt == "stp":
         builder.set("Healing", "True")
     return builder.call("Read").build()
 
 
 def export_cad_block(
-    file_path: str, fmt: str, component: str | None = None
+    file_path: str,
+    fmt: str,
+    component: str | None = None,
+    solid: str | None = None,
 ) -> str:
     builder = VBABuilder(_EXPORT_OBJECTS[fmt]).call("Reset").set("FileName", file_path)
     if fmt == "stl":
-        if component is None or ":" not in component:
+        if solid is None or ":" not in solid:
             raise ValueError(
-                "STL export writes a single solid: set component to 'component:solid'"
+                "STL export writes a single solid: pass solid as 'component:solid'"
             )
-        comp, solid = component.split(":", 1)
-        builder.set("Name", solid).set("Component", comp).call("Write")
+        comp, solid_name = solid.split(":", 1)
+        builder.set("Name", solid_name).set("Component", comp).call("Write")
         return builder.build()
     if component:
         builder.set("Write", component)
@@ -69,24 +70,27 @@ class ImportInput(ProjectInput):
         description="CAD format: sat, stp (STEP), stl, igs (IGES), dxf, or obj."
     )
     file_path: str = Field(min_length=1, description="Path to the CAD file to import.")
+    name: Name | None = Field(
+        default=None,
+        description="Imported object name (STL, IGES and OBJ); default 'Import'.",
+    )
     component: Name | None = Field(
         default=None,
-        description="Component name for STL, IGES and OBJ imports; omit for STEP, SAT and DXF.",
+        description="Target component name (STL only); default uses the object name.",
     )
 
-    @field_validator("file_format", mode="before")
-    @classmethod
-    def _normalize_format(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            text = value.strip().lower()
-            return _FORMAT_ALIASES.get(text, text)
-        return value
-
     @model_validator(mode="after")
-    def _check_component(self) -> "ImportInput":
-        if self.file_format in {"stp", "sat", "dxf"} and self.component is not None:
+    def _check_target(self) -> "ImportInput":
+        if self.file_format == "stl":
+            return self
+        if self.component is not None:
             raise ValueError(
-                f"CST 2025 {self.file_format.upper()} import has no component/name property; omit component"
+                f"{self.file_format.upper()} import has no component property; "
+                "use name (igs/obj) or omit both (stp/sat/dxf)"
+            )
+        if self.file_format in {"stp", "sat", "dxf"} and self.name is not None:
+            raise ValueError(
+                f"CST 2025 {self.file_format.upper()} import has no name property; omit name"
             )
         return self
 
@@ -96,25 +100,34 @@ class ExportInput(ProjectInput):
         description="CAD format: stl, sat, stp (STEP), igs (IGES), or nas (NASTRAN)."
     )
     output: str = Field(min_length=1, description="Output CAD file path.")
-    component: EntityRef | None = Field(
-        default=None, description="Component name, or component:solid for STL export."
+    component: Name | None = Field(
+        default=None,
+        description=(
+            "Component name to export (non-STL formats); omit to export the whole model."
+        ),
+    )
+    solid: EntityRef | None = Field(
+        default=None,
+        description="Solid reference 'component:solid' to export (STL only).",
     )
 
     @model_validator(mode="after")
-    def _check_format(self) -> "ExportInput":
-        if self.file_format == "stl" and (not self.component or ":" not in self.component):
+    def _check_target(self) -> "ExportInput":
+        if self.file_format == "stl":
+            if self.component is not None:
+                raise ValueError(
+                    "component is not used for STL export; pass solid as 'component:solid'"
+                )
+            if not self.solid or ":" not in self.solid:
+                raise ValueError(
+                    "STL export writes a single solid: pass solid as 'component:solid'"
+                )
+            return self
+        if self.solid is not None:
             raise ValueError(
-                "STL export writes a single solid: set component to 'component:solid'"
+                "solid only applies to STL export; use component for other formats"
             )
         return self
-
-    @field_validator("file_format", mode="before")
-    @classmethod
-    def _normalize_format(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            text = value.strip().lower()
-            return _FORMAT_ALIASES.get(text, text)
-        return value
 
 
 @tool(
@@ -122,7 +135,7 @@ class ExportInput(ProjectInput):
     description="Import a CAD file (STEP, IGES, STL, SAT, DXF, OBJ) into the project.",
 )
 def import_cad(args: ImportInput, ctx: ToolContext) -> dict[str, Any]:
-    code = import_cad_block(args.file_path, args.file_format, args.component)
+    code = import_cad_block(args.file_path, args.file_format, args.name, args.component)
     return add_history(
         ctx,
         args.project_path,
@@ -136,7 +149,7 @@ def import_cad(args: ImportInput, ctx: ToolContext) -> dict[str, Any]:
     description="Export the model or a component to a CAD format.",
 )
 def export_cad(args: ExportInput, ctx: ToolContext) -> dict[str, Any]:
-    code = export_cad_block(args.output, args.file_format, args.component)
+    code = export_cad_block(args.output, args.file_format, args.component, args.solid)
     return add_history(
         ctx,
         args.project_path,

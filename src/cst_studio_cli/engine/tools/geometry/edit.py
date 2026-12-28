@@ -14,7 +14,7 @@ class ListInput(ProjectInput):
     component: str | None = Field(
         default=None, description="Optional component filter (case-insensitive)."
     )
-    include_details: bool = Field(
+    details: bool = Field(
         default=False,
         description="Include solid/sheet type, volume, material and bounding box.",
     )
@@ -69,7 +69,7 @@ def list_entities(args: ListInput, ctx: ToolContext) -> dict[str, Any]:
         "entities": entities,
         "tree_paths": entity_paths,
     }
-    if args.include_details:
+    if args.details:
         report = inspect_solids(ctx, component=args.component)
         details = {item["ref"]: item for item in report["solids"]}
         for entity in entities:

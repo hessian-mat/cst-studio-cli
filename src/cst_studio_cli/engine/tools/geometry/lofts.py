@@ -16,12 +16,8 @@ from ..registry import (
     ToolContext,
     tool,
 )
-from .common import (
-    dimension_combine,
-    pick_face_line,
-    pick_faces_code,
-    resolve_face_specs,
-)
+from ..pick import CLEAR_PICKS_STEP, pick_faces_code
+from .common import dimension_combine, resolve_face_specs
 from .curves import subtract_line
 from .primitives import cone_block
 
@@ -125,7 +121,7 @@ class LoftInput(ProjectInput):
     faces: list[FaceSpec] = Field(
         min_length=1,
         description=(
-            "Faces to loft as 'component:name:face_id' or 'component:name@x,y,z' "
+            "Faces to loft as 'component:solid:face_id' or 'component:solid@x,y,z' "
             "(repeatable --faces)."
         ),
     )
@@ -178,7 +174,7 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
             (f"Loft:{name}", single),
             (f"Delete:{p2}", delete_line(component, p2)),
             (f"Delete:{p1}", delete_line(component, p1)),
-            ("Clear picks", "Pick.ClearAllPicks"),
+            CLEAR_PICKS_STEP,
         ]
         return add_validated_geometry(
             ctx, args.project_path, steps, refs=[f"{component}:{name}"]
@@ -248,7 +244,7 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
         (f"Delete:{ip1}", delete_line(component, ip1)),
         (f"Delete:{op2}", delete_line(component, op2)),
         (f"Delete:{op1}", delete_line(component, op1)),
-        ("Clear picks", "Pick.ClearAllPicks"),
+        CLEAR_PICKS_STEP,
     ]
     return add_validated_geometry(
         ctx, args.project_path, steps, refs=[f"{component}:{name}"]
@@ -306,8 +302,8 @@ def create_horn(args: HornInput, ctx: ToolContext) -> dict[str, Any]:
 @tool(
     path=("geometry", "loft"),
     description=(
-        "Loft between faces given with repeatable --faces 'component:name:face_id' "
-        "or 'component:name@x,y,z' arguments."
+        "Loft between faces given with repeatable --faces 'component:solid:face_id' "
+        "or 'component:solid@x,y,z' arguments."
     ),
 )
 def loft(args: LoftInput, ctx: ToolContext) -> dict[str, Any]:
@@ -324,7 +320,7 @@ def loft(args: LoftInput, ctx: ToolContext) -> dict[str, Any]:
                 minimize_twist=args.minimize_twist,
             ),
         ),
-        ("Clear picks", "Pick.ClearAllPicks"),
+        CLEAR_PICKS_STEP,
     ]
     return add_validated_geometry(
         ctx, args.project_path, steps, refs=[f"{args.component}:{args.name}"]
@@ -340,6 +336,5 @@ __all__ = [
     "delete_line",
     "loft",
     "loft_block",
-    "pick_face_line",
     "profile_brick_block",
 ]
