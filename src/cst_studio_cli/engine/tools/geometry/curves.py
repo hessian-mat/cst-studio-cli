@@ -22,7 +22,12 @@ from ..registry import (
     ToolContext,
     tool,
 )
-from .common import ShapeInput, dimension_combine, parse_face_spec
+from .common import (
+    ShapeInput,
+    dimension_combine,
+    pick_faces_code,
+    resolve_face_specs,
+)
 
 _OFFSET_KEYS = {"x": "x_offset", "y": "y_offset", "z": "z_offset"}
 _EXTRUDE_PLANES = {
@@ -198,14 +203,6 @@ def extrude_block(
         builder.set_double("LineTo", *point)
     builder.set_double("LineTo", *points[0])
     return builder.call("Create").build()
-
-
-def _pick_face_line(component: str, solid: str, face_id: str) -> str:
-    ref = f"{component}:{solid}"
-    return (
-        f'Pick.PickFaceFromId "{vba_escape(ref, "solid")}", '
-        f'"{vba_escape(face_id, "face_id")}"'
-    )
 
 
 def extrude_faces_block(
@@ -428,8 +425,8 @@ class ExtrudeInput(ShapeInput):
     faces: list[FaceSpec] = Field(
         default_factory=list,
         description=(
-            "Faces to extrude as 'component:name:face_id' (repeatable --faces); "
-            "picked-face mode, cannot be combined with points."
+            "Faces to extrude as 'component:name:face_id' or 'component:name@x,y,z' "
+            "(repeatable --faces); picked-face mode, cannot be combined with points."
         ),
     )
     height: Dimension | None = Field(
@@ -582,13 +579,9 @@ def create_face(args: FaceInput, ctx: ToolContext) -> dict[str, Any]:
 )
 def create_extrude(args: ExtrudeInput, ctx: ToolContext) -> dict[str, Any]:
     if args.faces:
-        parsed = [parse_face_spec(face) for face in args.faces]
-        picks = ["Pick.ClearAllPicks"] + [
-            _pick_face_line(component, solid, face_id)
-            for component, solid, face_id in parsed
-        ]
+        parsed = resolve_face_specs(ctx, args.faces)
         steps: list[tuple[str, str]] = [
-            ("Pick:extrude faces", "\n".join(picks)),
+            ("Pick:extrude faces", pick_faces_code(parsed)),
             (
                 f"Define Extrude:{args.name}",
                 extrude_faces_block(
@@ -743,8 +736,8 @@ class RotateInput(ShapeInput):
     faces: list[FaceSpec] = Field(
         default_factory=list,
         description=(
-            "Face to rotate as 'component:name:face_id' (exactly one face; "
-            "picked-face mode), cannot be combined with points."
+            "Face to rotate as 'component:name:face_id' or 'component:name@x,y,z' "
+            "(exactly one face; picked-face mode), cannot be combined with points."
         ),
     )
     angle: Dimension = Field(description="Rotation angle in degrees.")
@@ -813,7 +806,7 @@ class RotateInput(ShapeInput):
 def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
     origin = (args.origin_x, args.origin_y, args.origin_z)
     if args.faces:
-        component, solid, face_id = parse_face_spec(args.faces[0])
+        component, solid, face_id = resolve_face_specs(ctx, args.faces)[0]
         delta = _ROTATE_AXIS_DIR[args.axis]
         end = tuple(
             dimension_combine(coordinate, "+", step) if step else coordinate
@@ -827,8 +820,7 @@ def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
             )
         )
         picks = [
-            "Pick.ClearAllPicks",
-            _pick_face_line(component, solid, face_id),
+            pick_faces_code([(component, solid, face_id)]),
             f"Pick.AddEdge {axis_line}",
         ]
         steps = [

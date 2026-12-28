@@ -18,7 +18,9 @@ from ..registry import (
 )
 from .common import (
     dimension_combine,
-    parse_face_spec,
+    pick_face_line,
+    pick_faces_code,
+    resolve_face_specs,
 )
 from .curves import subtract_line
 from .primitives import cone_block
@@ -45,14 +47,6 @@ def profile_brick_block(
         .set_double("Zrange", z, z)
         .call("Create")
         .build()
-    )
-
-
-def pick_face_line(component: str, solid: str, face_id: str = "1") -> str:
-    ref = f"{component}:{solid}"
-    return (
-        f'Pick.PickFaceFromId "{vba_escape(ref, "solid")}", '
-        f'"{vba_escape(face_id, "face_id")}"'
     )
 
 
@@ -130,7 +124,10 @@ class LoftInput(ProjectInput):
     material: Name = Field(default="PEC", description="Material name.")
     faces: list[FaceSpec] = Field(
         min_length=1,
-        description="Faces to loft as 'component:name:face_id' (repeatable --face).",
+        description=(
+            "Faces to loft as 'component:name:face_id' or 'component:name@x,y,z' "
+            "(repeatable --faces)."
+        ),
     )
     tangency: int = Field(default=0, description="Loft tangency.")
     minimize_twist: bool = Field(default=True, description="Minimize twist between faces.")
@@ -174,11 +171,14 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
                     args.x_min_end, args.x_max_end, args.y_min_end, args.y_max_end, args.z_end,
                 ),
             ),
-            (f"Pick:{p2}", pick_face_line(component, p2)),
-            (f"Pick:{p1}", pick_face_line(component, p1)),
+            (
+                "Pick:loft faces",
+                pick_faces_code([(component, p2, "1"), (component, p1, "1")]),
+            ),
             (f"Loft:{name}", single),
             (f"Delete:{p2}", delete_line(component, p2)),
             (f"Delete:{p1}", delete_line(component, p1)),
+            ("Clear picks", "Pick.ClearAllPicks"),
         ]
         return add_validated_geometry(
             ctx, args.project_path, steps, refs=[f"{component}:{name}"]
@@ -221,11 +221,15 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
             f"Define Profile:{ip2}",
             profile_brick_block(ip2, component, material, jx1, jx2, jy1, jy2, args.z_end),
         ),
-        (f"Pick:{op2}", pick_face_line(component, op2)),
-        (f"Pick:{op1}", pick_face_line(component, op1)),
+        (
+            "Pick:outer profile faces",
+            pick_faces_code([(component, op2, "1"), (component, op1, "1")]),
+        ),
         (f"Loft:{name}", single),
-        (f"Pick:{ip2}", pick_face_line(component, ip2)),
-        (f"Pick:{ip1}", pick_face_line(component, ip1)),
+        (
+            "Pick:inner profile faces",
+            pick_faces_code([(component, ip2, "1"), (component, ip1, "1")]),
+        ),
         (
             f"Loft:{inner_loft}",
             loft_block(
@@ -244,6 +248,7 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
         (f"Delete:{ip1}", delete_line(component, ip1)),
         (f"Delete:{op2}", delete_line(component, op2)),
         (f"Delete:{op1}", delete_line(component, op1)),
+        ("Clear picks", "Pick.ClearAllPicks"),
     ]
     return add_validated_geometry(
         ctx, args.project_path, steps, refs=[f"{component}:{name}"]
@@ -300,19 +305,15 @@ def create_horn(args: HornInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("geometry", "loft"),
-    description="Loft between faces given with repeatable --face component:name:face_id arguments.",
+    description=(
+        "Loft between faces given with repeatable --faces 'component:name:face_id' "
+        "or 'component:name@x,y,z' arguments."
+    ),
 )
 def loft(args: LoftInput, ctx: ToolContext) -> dict[str, Any]:
-    steps: list[tuple[str, str]] = []
-    for face in args.faces:
-        component, solid, face_id = parse_face_spec(face)
-        steps.append(
-            (
-                f"Pick:{component}:{solid}:{face_id}",
-                pick_face_line(component, solid, face_id),
-            )
-        )
-    steps.append(
+    parsed = resolve_face_specs(ctx, args.faces)
+    steps: list[tuple[str, str]] = [
+        ("Pick:loft faces", pick_faces_code(parsed)),
         (
             f"Loft:{args.name}",
             loft_block(
@@ -322,8 +323,9 @@ def loft(args: LoftInput, ctx: ToolContext) -> dict[str, Any]:
                 tangency=args.tangency,
                 minimize_twist=args.minimize_twist,
             ),
-        )
-    )
+        ),
+        ("Clear picks", "Pick.ClearAllPicks"),
+    ]
     return add_validated_geometry(
         ctx, args.project_path, steps, refs=[f"{args.component}:{args.name}"]
     )

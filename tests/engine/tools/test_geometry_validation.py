@@ -204,3 +204,75 @@ def test_geometry_create_extrude_faces_and_rotate_auto_validation() -> None:
     )
     assert result["steps"][0]["history_name"] == "Define Rotate:knob"
     assert len(ex.queries) == 1
+
+
+def test_face_spec_coordinate_resolution() -> None:
+    rows = ["id\t60"]
+    for ref in ("component1:box", "component1:joined", "component1:post",
+                "component1:knob", "component1:posts", "component1:posts_1"):
+        rows += solid_rows(ref, volume=2.0, material="PEC", bbox=(0, 1, 0, 1, 0, 2))
+    result, ex = run(
+        "geometry loft",
+        {**BASE, "name": "joined", "faces": ["component1:box@0.5,0.5,1"]},
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:loft faces",
+        "Loft:joined",
+        "Clear picks",
+    ]
+    assert 'Pick.GetFaceIdFromPoint("component1:box", 0.5, 0.5, 1)' in ex.queries[0]
+    assert ex.history[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:box", "60"'
+    )
+
+    result, ex = run(
+        "geometry create extrude",
+        {**BASE, "name": "post", "faces": ["component1:box@0,0,-t"], "height": 2},
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:extrude faces",
+        "Define Extrude:post",
+    ]
+    assert 'Pick.GetFaceIdFromPoint("component1:box", 0, 0, -t)' in ex.queries[0]
+    assert ex.history[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:box", "60"'
+    )
+
+    result, ex = run(
+        "geometry create rotate",
+        {**BASE, "name": "knob", "faces": ["component1:box@0.5,0.5,1"], "angle": 90},
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:rotate face and axis",
+        "Define Rotate:knob",
+    ]
+    assert ex.history[0][1].startswith(
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:box", "60"\n'
+        "Pick.AddEdge"
+    )
+
+    result, ex = run(
+        "geometry create extrude",
+        {**BASE, "name": "posts", "height": 1, "faces": [
+            "component1:box@0.5,0.5,1", "component1:box:60"
+        ]},
+        rows,
+    )
+    assert ex.history[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:box", "60"\n'
+        'Pick.PickFaceFromId "component1:box", "60"'
+    )
+
+    with pytest.raises(ValueError, match="could not resolve face"):
+        run(
+            "geometry loft",
+            {**BASE, "name": "joined", "faces": ["component1:box@0.5,0.5,1"]},
+            ["id\t-1"],
+        )

@@ -597,15 +597,19 @@ def test_create_loft_and_hollow() -> None:
     assert [call[0] for call in calls] == [
         "Define Profile:_p1_l1",
         "Define Profile:_p2_l1",
-        "Pick:_p2_l1",
-        "Pick:_p1_l1",
+        "Pick:loft faces",
         "Loft:l1",
         "Delete:_p2_l1",
         "Delete:_p1_l1",
+        "Clear picks",
     ]
-    assert result["steps"][4]["history_name"] == "Loft:l1"
-    assert calls[2][1] == 'Pick.PickFaceFromId "component1:_p2_l1", "1"'
-    assert calls[4][1] == (
+    assert result["steps"][3]["history_name"] == "Loft:l1"
+    assert calls[2][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:_p2_l1", "1"\n'
+        'Pick.PickFaceFromId "component1:_p1_l1", "1"'
+    )
+    assert calls[3][1] == (
         "With Loft\n"
         "  .Reset\n"
         '  .Name "l1"\n'
@@ -616,7 +620,8 @@ def test_create_loft_and_hollow() -> None:
         "  .CreateNew\n"
         "End With"
     )
-    assert calls[5][1] == 'Solid.Delete "component1:_p2_l1"'
+    assert calls[4][1] == 'Solid.Delete "component1:_p2_l1"'
+    assert calls[6][1] == "Pick.ClearAllPicks"
 
     hollow_payload = dict(base_payload, mode="hollow", wall_thickness=1)
     _, calls = run_tool("geometry-create-loft", hollow_payload)
@@ -626,21 +631,31 @@ def test_create_loft_and_hollow() -> None:
         "Define Profile:_op2_l1",
         "Define Profile:_ip1_l1",
         "Define Profile:_ip2_l1",
-        "Pick:_op2_l1",
-        "Pick:_op1_l1",
+        "Pick:outer profile faces",
         "Loft:l1",
-        "Pick:_ip2_l1",
-        "Pick:_ip1_l1",
+        "Pick:inner profile faces",
         "Loft:_il_l1",
         "boolean subtract: l1 - _il_l1",
         "Delete:_ip2_l1",
         "Delete:_ip1_l1",
         "Delete:_op2_l1",
         "Delete:_op1_l1",
+        "Clear picks",
     ]
     assert '  .Xrange "1", "9"' in calls[2][1]
     assert '  .Xrange "1", "4"' in calls[3][1]
-    assert calls[10][1] == 'Solid.Subtract "component1:l1", "component1:_il_l1"'
+    assert calls[4][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:_op2_l1", "1"\n'
+        'Pick.PickFaceFromId "component1:_op1_l1", "1"'
+    )
+    assert calls[6][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:_ip2_l1", "1"\n'
+        'Pick.PickFaceFromId "component1:_ip1_l1", "1"'
+    )
+    assert calls[8][1] == 'Solid.Subtract "component1:l1", "component1:_il_l1"'
+    assert calls[13][1] == "Pick.ClearAllPicks"
 
     with pytest.raises(ValidationError):
         run_tool(
@@ -688,19 +703,28 @@ def test_loft_from_faces() -> None:
         },
     )
     assert [call[0] for call in calls] == [
-        "Pick:component1:boxA:1",
-        "Pick:component1:boxB:2",
+        "Pick:loft faces",
         "Loft:joined",
+        "Clear picks",
     ]
-    assert calls[0][1] == 'Pick.PickFaceFromId "component1:boxA", "1"'
-    assert calls[1][1] == 'Pick.PickFaceFromId "component1:boxB", "2"'
-    assert '  .Name "joined"' in calls[2][1]
-    assert '  .CreateNew' in calls[2][1]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:boxA", "1"\n'
+        'Pick.PickFaceFromId "component1:boxB", "2"'
+    )
+    assert '  .Name "joined"' in calls[1][1]
+    assert '  .CreateNew' in calls[1][1]
+    assert calls[2][1] == "Pick.ClearAllPicks"
 
     with pytest.raises(ValidationError):
         run_tool("geometry-loft", {**BASE, "name": "joined", "faces": ["boxA:1"]})
     with pytest.raises(ValidationError):
         run_tool("geometry-loft", {**BASE, "name": "joined", "faces": []})
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-loft",
+            {**BASE, "name": "joined", "faces": ["component1:box@1,2"]},
+        )
 
 
 def test_boolean_tools() -> None:

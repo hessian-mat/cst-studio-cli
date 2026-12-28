@@ -111,7 +111,7 @@ def _resolve_query(solid: str, kind: ResolveType, x: Any, y: Any, z: Any) -> str
     )
 
 
-def _resolve_id(
+def resolve_element_id(
     ctx: ToolContext, solid: str, kind: ResolveType, x: Any, y: Any, z: Any
 ) -> int:
     rows = query_line(ctx, _resolve_query(solid, kind, x, y, z))
@@ -232,7 +232,7 @@ def _query_pick_state(ctx: ToolContext) -> dict[str, Any]:
     ),
 )
 def pick_resolve(args: PickResolveInput, ctx: ToolContext) -> dict[str, Any]:
-    element_id = _resolve_id(ctx, args.solid, args.type, args.x, args.y, args.z)
+    element_id = resolve_element_id(ctx, args.solid, args.type, args.x, args.y, args.z)
     if element_id < 0:
         raise ValueError(f"could not resolve {args.type} on solid: {args.solid}")
     payload: dict[str, Any] = {
@@ -308,7 +308,7 @@ def pick_add(args: PickAddInput, ctx: ToolContext) -> dict[str, Any]:
 
     if args.type in ("edge", "face") and args.id is None:
         try:
-            nearest = _resolve_id(ctx, str(args.solid), args.type, args.x, args.y, args.z)
+            nearest = resolve_element_id(ctx, str(args.solid), args.type, args.x, args.y, args.z)
         except Exception:  # noqa: BLE001 - warning only, the pick already happened
             nearest = None
         picked_id = added["edge_id"] if args.type == "edge" else added["face_id"]
@@ -350,6 +350,7 @@ def pick_clear(args: PickClearInput, ctx: ToolContext) -> dict[str, Any]:
 
 __all__ = [
     "PickAddInput",
+    "resolve_element_id",
     "PickClearInput",
     "PickListInput",
     "PickResolveInput",

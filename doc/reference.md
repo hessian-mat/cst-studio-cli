@@ -328,7 +328,7 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry insert` | Insert one solid into another (boolean insert). |
 | `geometry intersect` | Intersect two solids (boolean intersection). |
 | `geometry list` | List geometry entities from the verified working project. |
-| `geometry loft` | Loft between faces given with repeatable --face component:name:face_id arguments. |
+| `geometry loft` | Loft between faces given with repeatable --faces 'component:name:face_id' or 'component:name@x,y,z' arguments. |
 | `geometry rename` | Rename a geometry entity. |
 | `geometry set-color` | Set the display color of a geometry entity. |
 | `geometry subtract` | Subtract one solid from another (boolean difference). |
@@ -451,7 +451,7 @@ Extrude a 2D profile polygon or picked faces into a 3D solid.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [x, y] coordinate pairs (profile mode). |
-| `--faces` | list[str] | `[]` | Faces to extrude as 'component:name:face_id' (repeatable --faces); picked-face mode, cannot be combined with points. |
+| `--faces` | list[str] | `[]` | Faces to extrude as 'component:name:face_id' or 'component:name@x,y,z' (repeatable --faces); picked-face mode, cannot be combined with points. |
 | `--height` | number or expression | - | Extrusion height (required; parameter expressions allowed). |
 | `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
 | `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
@@ -571,7 +571,7 @@ Create a solid by rotating a 2D profile polygon or a picked face around an axis.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [u, v] coordinate pairs in the rotation plane (profile mode): u along the radial vector, v along the rotation axis. |
-| `--faces` | list[str] | `[]` | Face to rotate as 'component:name:face_id' (exactly one face; picked-face mode), cannot be combined with points. |
+| `--faces` | list[str] | `[]` | Face to rotate as 'component:name:face_id' or 'component:name@x,y,z' (exactly one face; picked-face mode), cannot be combined with points. |
 | `--angle` | number or expression | required | Rotation angle in degrees. |
 | `--axis` | choice: x, y, z | "z" | Rotation axis direction, through the origin point. |
 | `--origin-x` | number or expression | 0 | Rotation origin / axis point X. |
@@ -702,7 +702,7 @@ List geometry entities from the verified working project.
 
 ### geometry loft
 
-Loft between faces given with repeatable --face component:name:face_id arguments.
+Loft between faces given with repeatable --faces 'component:name:face_id' or 'component:name@x,y,z' arguments.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -710,7 +710,7 @@ Loft between faces given with repeatable --face component:name:face_id arguments
 | `--name` | str | required | Loft solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--faces` | list[str] | required | Faces to loft as 'component:name:face_id' (repeatable --face). |
+| `--faces` | list[str] | required | Faces to loft as 'component:name:face_id' or 'component:name@x,y,z' (repeatable --faces). |
 | `--tangency` | int | 0 | Loft tangency. |
 | `--minimize-twist` | bool | true | Minimize twist between faces. |
 
