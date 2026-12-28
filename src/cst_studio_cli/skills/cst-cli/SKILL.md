@@ -36,7 +36,7 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 142 commands across 20 groups. The CLI describes itself; do
+`cst-cli` exposes 146 commands across 21 groups. The CLI describes itself; do
 not invent flags:
 
 ```bash
@@ -74,9 +74,9 @@ cst-cli result list --project-path D:/work/patch.cst
 
 Group overview: `project` (lifecycle, units, frequency, settings), `geometry`
 (primitives, booleans, transforms, import/export, curves), `material`,
-`parameter`, `port`, `boundary`, `mesh`, `solver`, `monitor`, `simulation`,
-`result`, `session`, `env`, `docs`, `vba`, `python`, `batch`, `doctor`, `tool`,
-`skills`.
+`parameter`, `pick`, `port`,
+`boundary`, `mesh`, `solver`, `monitor`, `simulation`, `result`, `session`, `env`,
+`docs`, `vba`, `python`, `batch`, `doctor`, `tool`, `skills`.
 
 Dimensions accept numbers or CST parameter expressions such as `"2*L"`; set
 parameters first when you use them.
@@ -124,7 +124,7 @@ from `cst-cli project frequency`. Ask before overwriting an existing export.
 - On `dependency_unavailable`, run `cst-cli doctor` and report the ABI or
   installation problem; do not retry blindly.
 
-## Documentation
+## References
 
 Longer docs live in `reference/` in this skill directory; read only the one you
 need. Command flags always come from `cst-cli <command> --help` or

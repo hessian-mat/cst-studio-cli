@@ -27,6 +27,7 @@ from . import mesh  # noqa: E402,F401
 from . import meta  # noqa: E402,F401
 from . import monitor  # noqa: E402,F401
 from . import parameter  # noqa: E402,F401
+from . import pick  # noqa: E402,F401
 from . import port  # noqa: E402,F401
 from . import project  # noqa: E402,F401
 from . import result  # noqa: E402,F401
@@ -60,6 +61,7 @@ __all__ = [
     "meta",
     "monitor",
     "parameter",
+    "pick",
     "port",
     "project",
     "result",

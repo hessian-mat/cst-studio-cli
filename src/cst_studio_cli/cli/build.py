@@ -46,6 +46,7 @@ NAMESPACE_HELP: dict[str, str] = {
     "mesh": "Mesh settings, refinements and quality.",
     "monitor": "Field, far-field and probe monitors.",
     "parameter": "CST parameter reads and writes.",
+    "pick": "Coordinate-based picking and session selection state.",
     "port": "Waveguide, discrete, lumped and Floquet ports.",
     "project": "Project lifecycle and project-level settings.",
     "result": "Result listing, reads and exports.",

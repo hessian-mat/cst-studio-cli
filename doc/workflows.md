@@ -122,6 +122,33 @@ each model are listed in the `material create` reference. The bundled database l
 `src/cst_studio_cli/data/materials/` (`common_metals`, `common_dielectrics`, `substrates`,
 `ferrites`) and works without a CST installation.
 
+## Picking
+
+The `pick` group inspects and edits the live CST selection list (edges, faces, points).
+Picks are session state: they are not saved in the `.cst` project and are lost when CST
+closes. Tools that need picks for history steps embed their own `Pick.*` commands;
+`pick` is for discovery and inspection.
+
+```shell
+cst-cli pick resolve --project-path D:/work/patch.cst --type edge \
+  --solid ground:ground --x=-32 --y 0 --z=-0.035
+cst-cli pick add --project-path D:/work/patch.cst --type face \
+  --solid ground:ground --x 20 --y 0 --z=-0.035
+cst-cli pick add --project-path D:/work/patch.cst --type point --x 1 --y 2 --z 3
+cst-cli pick add --project-path D:/work/patch.cst --type edge \
+  --solid ground:ground --id 140 --vertex 90
+cst-cli pick list --project-path D:/work/patch.cst
+cst-cli pick clear --project-path D:/work/patch.cst
+```
+
+- `pick resolve` is read-only: it returns the nearest edge/face id at a global coordinate
+  (a point that is not on the element still resolves to the nearest one).
+- Coordinate picks use `Pick.PickEdgeFromPoint`/`PickFaceFromPoint` (global coordinates,
+  parameter expressions allowed); id picks use `PickEdgeFromId` (needs `--vertex`, the
+  edge start vertex id) or `PickFaceFromId`. `pick add` returns the picked ids and warns
+  when the nearest id at the coordinate differs from the picked one.
+- Use `pick resolve` to find `component:name:face_id` values for `geometry loft --face`.
+
 ## Ports and boundaries
 
 ```shell

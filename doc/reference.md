@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 142 commands across 20 groups. Every command accepts the
+`cst-cli` exposes 146 commands across 21 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -26,6 +26,7 @@ geometry-create-brick`).
 | [`mesh`](#mesh) | 11 | Mesh settings, refinements and quality. |
 | [`monitor`](#monitor) | 6 | Field, far-field and probe monitors. |
 | [`parameter`](#parameter) | 5 | CST parameter reads and writes. |
+| [`pick`](#pick) | 4 | Coordinate-based picking and session selection state. |
 | [`port`](#port) | 8 | Waveguide, discrete, lumped and Floquet ports. |
 | [`project`](#project) | 17 | Project lifecycle and project-level settings. |
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
@@ -1185,6 +1186,62 @@ Define multiple design parameters in one StoreParameters history step.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--names` | list[str] | required | Parameter names. |
 | `--values` | JSON array | required | Parameter values or expressions. |
+
+## pick
+
+Coordinate-based picking and session selection state.
+
+| Command | Description |
+| --- | --- |
+| `pick add` | Add an edge, face or point to the active CST selection by coordinate or id (session-only selection state; does not create history). |
+| `pick clear` | Clear all picks (edges, faces and points) in the CST session. |
+| `pick list` | List the edges, faces and points currently picked in the CST session. |
+| `pick resolve` | Resolve the nearest edge or face id at a global coordinate on a solid (read-only; does not change the current selection). |
+
+### pick add
+
+Add an edge, face or point to the active CST selection by coordinate or id (session-only selection state; does not create history).
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--type` | choice: edge, face, point | required | What to pick: edge, face or point. |
+| `--solid` | str | - | Solid reference 'component:solid' (required for edge/face, unused for point). |
+| `--x` | number or expression | - | Global X coordinate (coordinate mode). |
+| `--y` | number or expression | - | Global Y coordinate (coordinate mode). |
+| `--z` | number or expression | - | Global Z coordinate (coordinate mode). |
+| `--id` | int | - | Edge or face id (id mode; alternative to x/y/z). |
+| `--vertex` | int | - | Start vertex id (edge id mode only). |
+| `--clear` | bool | false | Clear existing picks before adding this one. |
+
+### pick clear
+
+Clear all picks (edges, faces and points) in the CST session.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+
+### pick list
+
+List the edges, faces and points currently picked in the CST session.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+
+### pick resolve
+
+Resolve the nearest edge or face id at a global coordinate on a solid (read-only; does not change the current selection).
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--type` | choice: edge, face | required | Geometry element type to resolve: edge or face. |
+| `--solid` | str | required | Solid reference 'component:solid'. |
+| `--x` | number or expression | required | Global X coordinate of a point on the element. |
+| `--y` | number or expression | required | Global Y coordinate of a point on the element. |
+| `--z` | number or expression | required | Global Z coordinate of a point on the element. |
 
 ## port
 

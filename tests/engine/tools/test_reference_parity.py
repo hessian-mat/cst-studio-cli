@@ -49,7 +49,7 @@ def test_reference_lists_every_command_once() -> None:
     unique = set(documented)
     registered = {" ".join(item.path) for item in all_tools()}
     assert unique == registered | META_COMMANDS
-    assert len(all_tools()) == 134
+    assert len(all_tools()) == 138
     assert "boundary unit-cell" in unique
     assert "geometry create brick" in unique
     assert "tool template" not in unique
@@ -84,6 +84,7 @@ def test_reference_covers_each_group() -> None:
         "env": 6,
         "session": 3,
         "docs": 3,
+        "pick": 4,
     }
     for group, expected in counts.items():
         actual = sum(1 for item in all_tools() if item.path[0] == group)
