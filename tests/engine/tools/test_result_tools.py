@@ -255,18 +255,18 @@ def test_result_list_merges_curves_and_live_tree(monkeypatch, project_file: str)
     assert result["count"] == 8  # 5 curve + 2 field + 1 farfield
     by_path = {item["result_path"]: item for item in result["items"]}
     s11 = by_path["1D Results\\S-Parameters\\S1,1"]
-    assert s11["kind"] == "curve"
+    assert s11["type"] == "curve"
     assert s11["source"] == "cst.results"
     assert s11["run_ids"] == [0, 1]
     assert "branch" not in s11
     efield = by_path["2D/3D Results\\E-Field\\e-field (f=10) [1]"]
-    assert efield["kind"] == "field"
-    assert efield["field_kind"] == "e-field"
+    assert efield["type"] == "field"
+    assert efield["field_type"] == "e-field"
     assert efield["source"] == "live_tree_query"
     assert "run_ids" not in efield
     farfield = by_path["Farfields\\farfield (f=4.2) [1]"]
-    assert farfield["kind"] == "farfield"
-    assert farfield["field_kind"] is None
+    assert farfield["type"] == "farfield"
+    assert farfield["field_type"] is None
     assert farfield["source"] == "live_tree_query"
     assert "run_ids" not in farfield
     assert "live_tree_error" not in result
@@ -301,7 +301,7 @@ def test_result_list_filters_and_live_error(monkeypatch, project_file: str) -> N
 
     result, _ = run_tool(
         "result list",
-        {"kind": "field"},
+        {"type": "field"},
         executor=FakeExecutor(query_rows=rows),
         project_path=project_file,
     )
@@ -309,7 +309,7 @@ def test_result_list_filters_and_live_error(monkeypatch, project_file: str) -> N
 
     result, _ = run_tool(
         "result list",
-        {"kind": "curve"},
+        {"type": "curve"},
         executor=FakeExecutor(query_rows=[]),
         project_path=project_file,
     )
@@ -365,7 +365,7 @@ def test_result_get_curve(monkeypatch, tmp_path: Path, project_file: str) -> Non
         {"result_path": "1D Results\\S-Parameters\\S1,1", "run_id": 0},
         project_path=project_file,
     )
-    assert result["kind"] == "curve"
+    assert result["type"] == "curve"
     assert result["result_path"] == "1D Results\\S-Parameters\\S1,1"
     assert result["xdata"] == [1.0, 2.0]
     assert result["ydata"] == [
@@ -411,7 +411,7 @@ def test_result_get_curve(monkeypatch, tmp_path: Path, project_file: str) -> Non
     assert (tmp_path / "rel_curve.json").is_file()
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["status"] == "success"
-    assert saved["data"]["kind"] == "curve"
+    assert saved["data"]["type"] == "curve"
     assert saved["data"]["ydata"][0] == {"real": 0.5, "imag": 0.25}
 
     with pytest.raises(ValueError, match="end with .json"):
@@ -426,7 +426,7 @@ def test_result_get_curve(monkeypatch, tmp_path: Path, project_file: str) -> Non
         {"module_type": "schematic", "result_path": "1D Results\\Schematic\\V1"},
         project_path=project_file,
     )
-    assert result["kind"] == "curve"
+    assert result["type"] == "curve"
     assert result["result_path"] == "1D Results\\Schematic\\V1"
 
 
@@ -443,7 +443,7 @@ def test_result_get_field_table(monkeypatch, tmp_path: Path, project_file: str) 
         executor=executor,
         project_path=project_file,
     )
-    assert result["kind"] == "field"
+    assert result["type"] == "field"
     assert result["source"] == "live_ascii_export"
     assert result["row_count"] == 2
     assert result["rows"] == [[1, 0, 3.5], [2, 0, 4]]
@@ -468,7 +468,7 @@ def test_result_get_farfield_grid(monkeypatch, project_file: str) -> None:
         executor=executor,
         project_path=project_file,
     )
-    assert result["kind"] == "farfield"
+    assert result["type"] == "farfield"
     assert result["quantity"] == "gain"
     assert result["source"] == "live_ascii_export"
     assert result["theta_deg"] == [0.0, 5.0]
@@ -502,7 +502,7 @@ def test_result_get_farfield_cut_node(monkeypatch, project_file: str) -> None:
         executor=executor,
         project_path=project_file,
     )
-    assert result["kind"] == "farfield"
+    assert result["type"] == "farfield"
     assert result["source"] == "live_ascii_export"
     assert result["row_count"] == 2
     assert result["rows"][0] == [0, 7.4]
@@ -622,7 +622,7 @@ def test_result_export_ascii_nodes(tmp_path: Path) -> None:
         executor=executor,
     )
     assert result["file_format"] == "csv"
-    assert result["kind"] == "field"
+    assert result["type"] == "field"
     code = ex.immediate[-1]
     assert 'SelectTreeItem("2D/3D Results\\E-Field\\e-field (f=10) [1]")' in code
     assert "With ASCIIExport" in code
@@ -682,7 +682,7 @@ def test_result_export_farfield(tmp_path: Path) -> None:
         {"result_path": cut_path, "output": str(out)},
         executor=executor,
     )
-    assert result["kind"] == "farfield"
+    assert result["type"] == "farfield"
     code = ex.immediate[-1]
     assert f'SelectTreeItem "{cut_path}"' in code
     assert "With ASCIIExport" in code
@@ -748,7 +748,7 @@ def test_result_export_farfield(tmp_path: Path) -> None:
 
 def test_result_option_validation(monkeypatch, project_file: str) -> None:
     install_fake_results(monkeypatch)
-    # result get: options only apply to their result kind
+    # result get: options only apply to their result type
     with pytest.raises(ValidationError):
         run_tool(
             "result get",

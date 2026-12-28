@@ -87,7 +87,7 @@ def test_geometry_validate_reports_solid_and_sheet() -> None:
     )
     assert result["count"] == 2
     assert result["ok"] is False
-    kinds = {item["ref"]: item["kind"] for item in result["solids"]}
+    kinds = {item["ref"]: item["type"] for item in result["solids"]}
     assert kinds == {"FSS:yig": "solid", "FSS:sheet": "sheet"}
     codes = {(issue["code"], issue.get("solid")) for issue in result["issues"]}
     assert ("sheet", "FSS:sheet") in codes

@@ -1599,7 +1599,7 @@ List result tree items: 1D results read from the project file, plus 2D/3D field 
 | `--module-type` | choice: 3d, schematic | "3d" | Result module to read: 3d (default) or schematic. |
 | `--subproject` | str | - | Optional subproject tree path to load. |
 | `--result-path` | str | - | Optional result tree path prefix filter, e.g. '1D Results\S-Parameters' or 'Farfields'. |
-| `--kind` | choice: curve, field, farfield | - | Optional result kind filter: curve (1D), field (2D/3D), farfield. |
+| `--type` | choice: curve, field, farfield | - | Optional result type filter: curve (1D), field (2D/3D), farfield. |
 
 ### result runs
 

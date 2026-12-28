@@ -33,9 +33,9 @@ class ResultListInput(OfflineResultInput):
             "or 'Farfields'."
         ),
     )
-    kind: Literal["curve", "field", "farfield"] | None = Field(
+    type: Literal["curve", "field", "farfield"] | None = Field(
         default=None,
-        description="Optional result kind filter: curve (1D), field (2D/3D), farfield.",
+        description="Optional result type filter: curve (1D), field (2D/3D), farfield.",
     )
 
 
@@ -66,11 +66,11 @@ class ResultGetInput(OfflineResultInput):
     )
 
     @model_validator(mode="after")
-    def _check_kind(self) -> "ResultGetInput":
+    def _check_type(self) -> "ResultGetInput":
         path = _normalize_path(self.result_path)
-        kind = _classify(path)[1]
-        is_monitor = kind == "farfield" and len(path.split("\\")) == 2
-        if kind != "curve":
+        result_type = _classify(path)[1]
+        is_monitor = result_type == "farfield" and len(path.split("\\")) == 2
+        if result_type != "curve":
             if self.run_id != 0:
                 raise ValueError("run_id only applies to 1D curve results")
             if self.max_points is not None:
@@ -221,13 +221,13 @@ class ResultExportInput(ProjectInput):
                 "renormalize/use_ar_results/num_samples require file_format='touchstone'"
             )
         path = _normalize_path(self.result_path)
-        kind = _classify(path)[1]
-        is_monitor = kind == "farfield" and len(path.split("\\")) == 2
+        result_type = _classify(path)[1]
+        is_monitor = result_type == "farfield" and len(path.split("\\")) == 2
         if self.file_format == "ffs" and not is_monitor:
             raise ValueError("file_format='ffs' is only valid for far-field monitor nodes")
         if self.file_format == "ascii" and is_monitor:
             raise ValueError("far-field monitors are exported as file_format='csv' or 'ffs'")
-        if sampling_used and kind == "farfield":
+        if sampling_used and result_type == "farfield":
             raise ValueError("sampling options only apply to 2D/3D field and 1D result nodes")
         if self.quantity is not None and not (is_monitor and self.file_format == "csv"):
             raise ValueError(
@@ -356,9 +356,9 @@ def ascii_export_vba(
     return "\n".join(lines)
 
 
-def _infer_field_kind(result_path: str) -> str | None:
+def _infer_field_type(result_path: str) -> str | None:
     lowered = result_path.lower()
-    for token, kind in (
+    for token, field_type in (
         ("surface current", "surface-current"),
         ("surface-current", "surface-current"),
         ("e-field", "e-field"),
@@ -373,7 +373,7 @@ def _infer_field_kind(result_path: str) -> str | None:
         ("power-flow", "power-flow"),
     ):
         if token in lowered:
-            return kind
+            return field_type
     return None
 
 
@@ -452,12 +452,12 @@ def _live_tree_entries(ctx: ToolContext) -> list[dict[str, Any]]:
     ]
     entries: list[dict[str, Any]] = []
     for path in leaves:
-        _, kind = _classify(path)
+        _, result_type = _classify(path)
         entries.append(
             {
                 "result_path": path,
-                "kind": kind,
-                "field_kind": _infer_field_kind(path) if kind == "field" else None,
+                "type": result_type,
+                "field_type": _infer_field_type(path) if result_type == "field" else None,
                 "source": "live_tree_query",
             }
         )
@@ -566,7 +566,7 @@ def _touchstone_vba(target: Path, args: ResultExportInput) -> str:
 
 
 def _live_table_payload(
-    args: ProjectInput, ctx: ToolContext, result_path: str, kind: str
+    args: ProjectInput, ctx: ToolContext, result_path: str, result_type: str
 ) -> dict[str, Any]:
     temp_csv = Path(tempfile.gettempdir()) / f"cst_result_{uuid.uuid4().hex}.csv"
     try:
@@ -589,7 +589,7 @@ def _live_table_payload(
     header, rows = _parse_numeric_table(text)
     payload: dict[str, Any] = {
         "project_path": cst_core.abs_project_path(args.project_path),
-        "kind": kind,
+        "type": result_type,
         "result_path": result_path,
         "source": "live_ascii_export",
         "rows": rows,
@@ -622,7 +622,7 @@ def _farfield_grid_payload(
     phis = sorted({row[1] for row in rows if len(row) >= 8})
     payload: dict[str, Any] = {
         "project_path": cst_core.abs_project_path(args.project_path),
-        "kind": "farfield",
+        "type": "farfield",
         "result_path": result_path,
         "source": "live_ascii_export",
         "quantity": quantity,
@@ -655,12 +655,12 @@ def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     for item in one_d["items"]:
         path = item["result_path"]
-        _, kind = _classify(path)
+        _, result_type = _classify(path)
         entries.append(
             {
                 "result_path": path,
-                "kind": kind,
-                "field_kind": None,
+                "type": result_type,
+                "field_type": None,
                 "run_ids": item.get("run_ids", []),
                 "source": "cst.results",
             }
@@ -686,13 +686,13 @@ def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
             if entry["result_path"] == prefix
             or entry["result_path"].startswith(prefix + "\\")
         ]
-    if args.kind:
-        merged = [entry for entry in merged if entry["kind"] == args.kind]
+    if args.type:
+        merged = [entry for entry in merged if entry["type"] == args.type]
     merged.sort(key=lambda entry: entry["result_path"])
     payload: dict[str, Any] = {
         "project_path": cst_core.abs_project_path(args.project_path),
         "result_path": args.result_path,
-        "kind": args.kind,
+        "type": args.type,
         "count": len(merged),
         "items": merged,
     }
@@ -710,8 +710,8 @@ def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
 )
 def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
     path = _normalize_path(args.result_path)
-    _, kind = _classify(path)
-    if kind == "curve":
+    _, result_type = _classify(path)
+    if result_type == "curve":
         payload = results_core.get_1d(
             args.project_path,
             path,
@@ -720,11 +720,11 @@ def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
             subproject=args.subproject,
             max_points=args.max_points,
         )
-        payload["kind"] = "curve"
-    elif kind == "farfield" and path.count("\\") == 1:
+        payload["type"] = "curve"
+    elif result_type == "farfield" and path.count("\\") == 1:
         payload = _farfield_grid_payload(args, ctx, path)
     else:
-        payload = _live_table_payload(args, ctx, path, kind)
+        payload = _live_table_payload(args, ctx, path, result_type)
     if args.output:
         target = _json_output_path(args.output, args.project_path)
         payload["output"] = str(target)
@@ -755,8 +755,8 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
             "entrypoint": executed["entrypoint"],
         }
     path = _normalize_path(str(args.result_path))
-    _, kind = _classify(path)
-    if kind == "farfield":
+    _, result_type = _classify(path)
+    if result_type == "farfield":
         is_monitor = path.count("\\") == 1
         if args.file_format == "ffs":
             code = _farfield_source_vba(path, target)
@@ -768,7 +768,7 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "project_path": cst_core.abs_project_path(args.project_path),
             "file_format": args.file_format,
-            "kind": kind,
+            "type": result_type,
             "result_path": path,
             "output": str(target),
             "entrypoint": executed["entrypoint"],
@@ -792,7 +792,7 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
     return {
         "project_path": cst_core.abs_project_path(args.project_path),
         "file_format": args.file_format,
-        "kind": kind,
+        "type": result_type,
         "result_path": path,
         "output": str(target),
         "entrypoint": executed["entrypoint"],

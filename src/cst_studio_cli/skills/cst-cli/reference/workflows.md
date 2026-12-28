@@ -215,9 +215,9 @@ CST.
 # Discover: 1D items from the project file + field/far-field nodes from the live tree
 cst-cli result list --project-path D:/work/patch.cst
 cst-cli result list --project-path D:/work/patch.cst --result-path "1D Results\S-Parameters"
-cst-cli result list --project-path D:/work/patch.cst --kind farfield
+cst-cli result list --project-path D:/work/patch.cst --type farfield
 
-# Read: the kind is picked from the path branch
+# Read: the type is picked from the path branch
 cst-cli result get --project-path D:/work/patch.cst \
   --result-path "1D Results\S-Parameters\S1,1" --output D:/work/s11.json
 cst-cli result get --project-path D:/work/patch.cst \
@@ -334,10 +334,10 @@ user code are reported as `execution_failed`.
 ## Offline help and raw VBA
 
 ```shell
-cst-cli docs search "waveguide port"            # offline full-text search of CST help
+cst-cli docs search "waveguide port"           # offline full-text search of CST help
 cst-cli docs read "VBA/..." --max-chars 8000   # use a topic path returned by docs search
-cst-cli docs vba Boundary                   # VBA object reference from local help
-cst-cli vba objects                         # list VBA objects from local help
+cst-cli docs vba Boundary                      # VBA object reference from local help
+cst-cli vba objects                            # list VBA objects from local help
 cst-cli vba execute --project-path D:/work/patch.cst --code 'MsgBox "hello"'
 cst-cli vba add-history --project-path D:/work/patch.cst --code '...'
 ```

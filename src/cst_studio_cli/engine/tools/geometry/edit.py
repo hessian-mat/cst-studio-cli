@@ -78,7 +78,7 @@ def list_entities(args: ListInput, ctx: ToolContext) -> dict[str, Any]:
             if item is not None:
                 entity.update(
                     {
-                        "kind": item["kind"],
+                        "type": item["type"],
                         "volume": item["volume"],
                         "material": item["material"],
                         "bbox": item["bbox"],

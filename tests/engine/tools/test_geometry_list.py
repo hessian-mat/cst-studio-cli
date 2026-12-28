@@ -133,7 +133,7 @@ def test_geometry_list_detail() -> None:
         project=FakeTreeProject(["Components\\FSS\\yig"]),
     )
     entity = result["entities"][0]
-    assert entity["kind"] == "solid"
+    assert entity["type"] == "solid"
     assert entity["volume"] == 335.3
     assert entity["material"] == "YIG"
     assert entity["bbox"]["z_min"] == 3.76
