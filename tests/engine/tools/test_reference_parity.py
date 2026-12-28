@@ -49,7 +49,7 @@ def test_reference_lists_every_command_once() -> None:
     unique = set(documented)
     registered = {" ".join(item.path) for item in all_tools()}
     assert unique == registered | META_COMMANDS
-    assert len(all_tools()) == 138
+    assert len(all_tools()) == 139
     assert "boundary unit-cell" in unique
     assert "geometry create brick" in unique
     assert "tool template" not in unique
@@ -69,7 +69,7 @@ def test_reference_covers_each_group() -> None:
         assert f"\n## {group}\n" in text
         assert f"### {group} " in text or f"### {group}\n" in text
     counts = {
-        "geometry": 33,
+        "geometry": 34,
         "material": 6,
         "vba": 3,
         "boundary": 8,

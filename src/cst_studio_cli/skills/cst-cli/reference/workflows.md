@@ -66,6 +66,14 @@ cst-cli geometry create cylinder --project-path D:/work/patch.cst --name via \
   --axis z --outer-radius 0.5 --range-min 0 --range-max 1.6
 cst-cli geometry create component --project-path D:/work/patch.cst --name feed
 
+# Picked-face extrude and rotate (the Pick commands are embedded in the history step)
+cst-cli geometry create extrude --project-path D:/work/patch.cst --name post \
+  --faces component1:patch:1 --height 2
+cst-cli geometry create rotate --project-path D:/work/patch.cst --name knob \
+  --points "[[2,0],[3,0],[3,1],[2,1]]" --angle 90 --axis z
+cst-cli geometry create rotate --project-path D:/work/patch.cst --name horn \
+  --faces component1:patch:1 --angle 180 --axis z --origin-x 0
+
 # Inspect and validate
 cst-cli geometry list --project-path D:/work/patch.cst --include-details true
 cst-cli geometry validate --project-path D:/work/patch.cst --solid patch

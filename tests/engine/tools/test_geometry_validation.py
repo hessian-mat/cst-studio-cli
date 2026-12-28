@@ -157,3 +157,50 @@ def test_geometry_create_extrude_auto_validation() -> None:
     # No query rows (lightweight test double) -> skip validation cleanly.
     result, _ = run("geometry create extrude", {**BASE, "name": "plate", "points": square, "height": 2}, [])
     assert result["steps"][0]["history_name"] == "Define Extrude:plate"
+
+
+def test_geometry_create_extrude_faces_and_rotate_auto_validation() -> None:
+    rows = solid_rows("component1:post", volume=24.0, material="PEC", bbox=(0, 4, 0, 3, 1, 3))
+    result, ex = run(
+        "geometry create extrude",
+        {**BASE, "name": "post", "faces": ["component1:base:1"], "height": 2},
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:extrude faces",
+        "Define Extrude:post",
+    ]
+    assert len(ex.queries) == 1
+
+    rows = solid_rows("component1:posts", volume=12.0, material="PEC", bbox=(0, 4, 0, 3, 1, 2)) + solid_rows(
+        "component1:posts_1", volume=1.0, material="PEC", bbox=(2, 3, 0, 1, 1, 2)
+    )
+    result, ex = run(
+        "geometry create extrude",
+        {
+            **BASE,
+            "name": "posts",
+            "faces": ["component1:a:1", "component1:b:1"],
+            "height": 1,
+        },
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:extrude faces",
+        "Define Extrude:posts",
+    ]
+    assert len(ex.queries) == 1
+
+    rows = solid_rows("component1:knob", volume=3.927, material="PEC", bbox=(0, 3, 0, 3, 0, 1))
+    result, ex = run(
+        "geometry create rotate",
+        {
+            **BASE,
+            "name": "knob",
+            "points": [[2, 0], [3, 0], [3, 1], [2, 1]],
+            "angle": 90,
+        },
+        rows,
+    )
+    assert result["steps"][0]["history_name"] == "Define Rotate:knob"
+    assert len(ex.queries) == 1

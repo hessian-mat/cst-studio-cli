@@ -43,7 +43,7 @@ or repeated; `--target all` selects every target. Other commands: `skills update
 
 ## Discover commands
 
-`cst-cli` exposes 146 commands across 21 groups. The CLI describes itself:
+`cst-cli` exposes 147 commands across 21 groups. The CLI describes itself:
 
 ```shell
 cst-cli --help                                       # groups

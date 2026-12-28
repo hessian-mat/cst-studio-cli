@@ -351,6 +351,205 @@ def test_create_extrude_and_holes() -> None:
         )
 
 
+def test_create_extrude_faces_mode() -> None:
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {
+            **BASE,
+            "name": "post",
+            "faces": ["component1:base:1"],
+            "height": 2,
+            "twist": 15,
+            "taper": 5,
+            "delete_base_face": True,
+        },
+    )
+    assert [call[0] for call in calls] == ["Pick:extrude faces", "Define Extrude:post"]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:base", "1"'
+    )
+    assert calls[1][1] == (
+        "With Extrude\n"
+        "  .Reset\n"
+        '  .Name "post"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Mode "Picks"\n'
+        '  .Height "2"\n'
+        '  .Twist "15"\n'
+        '  .Taper "5"\n'
+        '  .UsePicksForHeight "False"\n'
+        '  .DeleteBaseFaceSolid "True"\n'
+        '  .ClearPickedFace "True"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    # Multiple picked faces switch to multiplepicks; extra solids are <name>_1...
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {
+            **BASE,
+            "name": "posts",
+            "height": "h",
+            "faces": ["component1:a:1", "component1:b:2"],
+        },
+    )
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:a", "1"\n'
+        'Pick.PickFaceFromId "component1:b", "2"'
+    )
+    code = calls[1][1]
+    assert '  .Mode "multiplepicks"\n' in code
+    assert '  .NumberOfPickedFaces "2"\n' in code
+    assert '  .Height "h"\n' in code
+    assert '  .DeleteBaseFaceSolid "False"\n' in code
+
+    # Profile mode emits twist/taper only when non-zero.
+    _, calls = run_tool(
+        "geometry-create-extrude",
+        {
+            **BASE,
+            "name": "plate",
+            "points": [[0, 0], [1, 0], [1, 1], [0, 1]],
+            "height": 2,
+            "twist": 10,
+        },
+    )
+    assert '  .Twist "10"\n' in calls[0][1]
+    assert "  .Taper " not in calls[0][1]
+
+    for bad in (
+        {
+            "name": "x",
+            "points": [[0, 0], [1, 0], [1, 1]],
+            "faces": ["component1:b:1"],
+            "height": 1,
+        },
+        {"name": "x"},
+        {"name": "x", "faces": ["component1:b:1"]},
+        {
+            "name": "x",
+            "faces": ["component1:b:1"],
+            "height": 1,
+            "holes": [[[0, 0], [0.1, 0], [0.1, 0.1]]],
+        },
+        {"name": "x", "faces": ["component1:b:1"], "height": 1, "x_offset": 1},
+        {
+            "name": "x",
+            "points": [[0, 0], [1, 0], [1, 1]],
+            "height": 1,
+            "delete_base_face": True,
+        },
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-create-extrude", {**BASE, **bad})
+
+
+def test_create_rotate_profile_and_face() -> None:
+    _, calls = run_tool(
+        "geometry-create-rotate",
+        {
+            **BASE,
+            "name": "knob",
+            "points": [[2, 0], [3, 0], [3, 1], [2, 1]],
+            "angle": 90,
+        },
+    )
+    assert [call[0] for call in calls] == ["Define Rotate:knob"]
+    assert calls[0][1] == (
+        "With Rotate\n"
+        "  .Reset\n"
+        '  .Name "knob"\n'
+        '  .Component "component1"\n'
+        '  .Material "PEC"\n'
+        '  .Mode "pointlist"\n'
+        '  .Angle "90"\n'
+        '  .StartAngle "0"\n'
+        '  .Height "0"\n'
+        '  .RadiusRatio "1"\n'
+        '  .Origin "0", "0", "0"\n'
+        '  .Rvector "1", "0", "0"\n'
+        '  .Zvector "0", "0", "1"\n'
+        '  .NSteps "0"\n'
+        '  .SegmentedProfile "False"\n'
+        '  .SplitClosedEdges "True"\n'
+        '  .SimplifySolid "True"\n'
+        '  .UseAdvancedSegmentedRotation "True"\n'
+        '  .DeleteBaseFaceSolid "False"\n'
+        '  .ClearPickedFace "True"\n'
+        '  .Point "2", "0"\n'
+        '  .LineTo "3", "0"\n'
+        '  .LineTo "3", "1"\n'
+        '  .LineTo "2", "1"\n'
+        '  .LineTo "2", "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    # Axis x uses Rvector=y and Zvector=x; offsets go to Origin.
+    _, calls = run_tool(
+        "geometry-create-rotate",
+        {
+            **BASE,
+            "name": "ring",
+            "points": [[2, 0], [3, 0], [3, 1], [2, 1]],
+            "angle": 360,
+            "axis": "x",
+            "origin_x": 1,
+            "origin_y": 2,
+            "origin_z": 3,
+            "start_angle": 10,
+            "height": 5,
+            "radius_ratio": 0.9,
+            "steps": 24,
+            "delete_base_face": True,
+        },
+    )
+    code = calls[0][1]
+    assert '  .Origin "1", "2", "3"\n' in code
+    assert '  .Rvector "0", "1", "0"\n' in code
+    assert '  .Zvector "1", "0", "0"\n' in code
+    assert '  .StartAngle "10"\n' in code
+    assert '  .Height "5"\n' in code
+    assert '  .RadiusRatio "0.9"\n' in code
+    assert '  .NSteps "24"\n' in code
+
+    # Picked-face mode picks the face and defines the axis as a picked edge.
+    _, calls = run_tool(
+        "geometry-create-rotate",
+        {**BASE, "name": "horn", "faces": ["component1:base:1"], "angle": 180, "origin_x": 1},
+    )
+    assert [call[0] for call in calls] == ["Pick:rotate face and axis", "Define Rotate:horn"]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickFaceFromId "component1:base", "1"\n'
+        "Pick.AddEdge 1, 0, 0, 1, 0, 1"
+    )
+    code = calls[1][1]
+    assert '  .Mode "Picks"\n' in code
+    assert '  .Angle "180"\n' in code
+    assert "StartAngle" not in code
+    assert "Rvector" not in code
+
+    for bad in (
+        {
+            "name": "x",
+            "points": [[2, 0], [3, 0], [3, 1]],
+            "faces": ["component1:b:1"],
+            "angle": 90,
+        },
+        {"name": "x", "angle": 90},
+        {"name": "x", "faces": ["component1:a:1", "component1:b:1"], "angle": 90},
+        {"name": "x", "faces": ["component1:a:1"], "angle": 90, "start_angle": 10},
+        {"name": "x", "points": [[2, 0], [3, 0]], "angle": 90},
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-create-rotate", {**BASE, **bad})
+
+
 def test_create_polygon_extrude() -> None:
     square = [[0, 0], [1, 0], [1, 1], [0, 1]]
     result, calls = run_tool(

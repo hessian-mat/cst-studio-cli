@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 146 commands across 21 groups. Every command accepts the
+`cst-cli` exposes 147 commands across 21 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -21,7 +21,7 @@ geometry-create-brick`).
 | [`docs`](#docs) | 3 | Offline CST help and VBA reference. |
 | [`doctor`](#doctor) | 1 | Diagnose the CST installation and environment. |
 | [`env`](#env) | 6 | CST installation, libraries and Design Environment processes. |
-| [`geometry`](#geometry) | 33 | Geometry creation, booleans, transforms and entity edits. |
+| [`geometry`](#geometry) | 34 | Geometry creation, booleans, transforms and entity edits. |
 | [`material`](#material) | 6 | Material library and material assignment. |
 | [`mesh`](#mesh) | 11 | Mesh settings, refinements and quality. |
 | [`monitor`](#monitor) | 6 | Field, far-field and probe monitors. |
@@ -311,13 +311,14 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry create curve` | Define an analytical curve using parametric equations. |
 | `geometry create cylinder` | Create a cylinder along an axis with optional inner radius. |
 | `geometry create ecylinder` | Create an elliptical cylinder. |
-| `geometry create extrude` | Extrude a 2D profile into a 3D solid. |
+| `geometry create extrude` | Extrude a 2D profile polygon or picked faces into a 3D solid. |
 | `geometry create face` | Create a planar face from a closed curve. |
 | `geometry create horn` | Create a horn segment from an outer and inner cone (cone subtraction). |
 | `geometry create loft` | Loft between two profiles; --mode selects loft or hollow. |
 | `geometry create polygon` | Define a 3D polygon curve from a list of points. |
 | `geometry create polygon-extrude` | Create a polygon profile and extrude it along an axis in one step. |
 | `geometry create rectangle` | Create a 2D rectangle on a curve in the CST project. |
+| `geometry create rotate` | Create a solid by rotating a 2D profile polygon or a picked face around an axis. |
 | `geometry create sphere` | Create a sphere. |
 | `geometry create torus` | Create a torus. |
 | `geometry create wire` | Create a bond wire / straight wire between two points. |
@@ -441,7 +442,7 @@ Create an elliptical cylinder.
 
 ### geometry create extrude
 
-Extrude a 2D profile into a 3D solid.
+Extrude a 2D profile polygon or picked faces into a 3D solid.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -449,13 +450,18 @@ Extrude a 2D profile into a 3D solid.
 | `--name` | str | required | Solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--points` | JSON array | required | Profile polygon as [x, y] coordinate pairs. |
-| `--height` | number or expression | required | Extrusion height. |
+| `--points` | JSON array | `[]` | Profile polygon as [x, y] coordinate pairs (profile mode). |
+| `--faces` | list[str] | `[]` | Faces to extrude as 'component:name:face_id' (repeatable --faces); picked-face mode, cannot be combined with points. |
+| `--height` | number or expression | - | Extrusion height (required; parameter expressions allowed). |
 | `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
 | `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
 | `--y-offset` | number or expression | 0 | Base-plane position on Y (only for axis='y'). |
 | `--z-offset` | number or expression | 0 | Base-plane position on Z (only for axis='z'). |
 | `--holes` | JSON array | `[]` | Optional hole polygons, extruded and subtracted. |
+| `--twist` | number or expression | 0 | Twist angle in degrees around the extrusion direction. |
+| `--taper` | number or expression | 0 | Taper: enlargement of the extruded profile during extrusion. |
+| `--delete-base-face` | bool | false | Delete the base face solid after extrusion (faces mode). |
+| `--clear-picked-face` | bool | true | Clear the picked faces after extrusion (faces mode). |
 
 ### geometry create face
 
@@ -553,6 +559,34 @@ Create a 2D rectangle on a curve in the CST project.
 | `--x-max` | number or expression | required | X range maximum. |
 | `--y-min` | number or expression | required | Y range minimum. |
 | `--y-max` | number or expression | required | Y range maximum. |
+
+### geometry create rotate
+
+Create a solid by rotating a 2D profile polygon or a picked face around an axis.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--name` | str | required | Solid name. |
+| `--component` | str | "component1" | Component name. |
+| `--material` | str | "PEC" | Material name. |
+| `--points` | JSON array | `[]` | Profile polygon as [u, v] coordinate pairs in the rotation plane (profile mode): u along the radial vector, v along the rotation axis. |
+| `--faces` | list[str] | `[]` | Face to rotate as 'component:name:face_id' (exactly one face; picked-face mode), cannot be combined with points. |
+| `--angle` | number or expression | required | Rotation angle in degrees. |
+| `--axis` | choice: x, y, z | "z" | Rotation axis direction, through the origin point. |
+| `--origin-x` | number or expression | 0 | Rotation origin / axis point X. |
+| `--origin-y` | number or expression | 0 | Rotation origin / axis point Y. |
+| `--origin-z` | number or expression | 0 | Rotation origin / axis point Z. |
+| `--start-angle` | number or expression | 0 | Start angle in degrees (profile mode only). |
+| `--height` | number or expression | 0 | Helix height along the rotation axis (0 = flat rotation). |
+| `--radius-ratio` | number or expression | 1.0 | Radius ratio after 360 degrees (1.0 = constant radius). |
+| `--steps` | int | 0 | NSteps: 0 = analytical shape, >0 = segmented approximation. |
+| `--segmented-profile` | bool | false | Rotate using the defined number of segments. |
+| `--split-closed-edges` | bool | true | Split edges of the rotated base face to limit spline complexity. |
+| `--simplify-solid` | bool | true | Reduce the number of spline faces in the new solid. |
+| `--use-advanced-segmented-rotation` | bool | true | Use the advanced segmented rotation mode. |
+| `--delete-base-face` | bool | false | Delete the base face solid after rotation. |
+| `--clear-picked-face` | bool | true | Clear the picked face after rotation (faces mode). |
 
 ### geometry create sphere
 
