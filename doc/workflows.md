@@ -128,9 +128,10 @@ cst-cli material delete --project-path D:/work/patch.cst --name substrate
 
 `material create --model` supports `basic`, `lossy_metal`, `anisotropic`, `debye`,
 `lorentz`, `drude`, `ferrite`, `cole_cole` and `temp_dependent`; the relevant fields for
-each model are listed in the `material create` reference. The bundled database lives in
-`src/cst_studio_cli/data/materials/` (`common_metals`, `common_dielectrics`, `substrates`,
-`ferrites`) and works without a CST installation.
+each model are listed in the `material create` reference. A `ferrite` takes
+`applied_field_ka_m` along `applied_field_axis` (`x`, `y` or `z`, default `z`). The
+bundled database lives in `src/cst_studio_cli/data/materials/` (`common_metals`,
+`common_dielectrics`, `substrates`, `ferrites`) and works without a CST installation.
 
 ## Picking
 

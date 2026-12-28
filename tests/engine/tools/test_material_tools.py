@@ -234,6 +234,44 @@ def test_material_list_project_source(tmp_path: Path) -> None:
         )
 
 
+def test_material_info_vector_bias_history(tmp_path: Path) -> None:
+    project_path = tmp_path / "vec.cst"
+    history_path = tmp_path / "vec" / "Model" / "3D" / "ModelHistory.json"
+    history_path.parent.mkdir(parents=True)
+    history = {
+        "general": {},
+        "history": [
+            {
+                "caption": "Define Material:YIG",
+                "type": "vba",
+                "code": [
+                    "With Material",
+                    "  .Reset",
+                    '  .Name "YIG"',
+                    '  .Type "Normal"',
+                    '  .DispModelMu "Gyrotropic"',
+                    '  .DispCoeff4Mu "0"',
+                    '  .DispCoeff4MuX "0"',
+                    '  .DispCoeff4MuY "0"',
+                    '  .DispCoeff4MuZ "929.532"',
+                    "  .Create",
+                    "End With",
+                ],
+            }
+        ],
+    }
+    history_path.write_text(json.dumps(history), encoding="utf-8")
+    result, _ = run(
+        "material info",
+        {"name": "YIG", "project_path": str(project_path)},
+        query_rows=_project_material_rows(),
+    )
+    props = result["properties"]
+    assert props["applied_field_oe"] == 929.532
+    assert props["applied_field_axis"] == "z"
+    assert "applied_field_z_oe" not in props
+
+
 def test_material_info_project_source(tmp_path: Path) -> None:
     project_path = _write_project_history(tmp_path)
     rows = _project_material_rows()
@@ -515,7 +553,28 @@ def test_material_create_anisotropic_and_dispersive() -> None:
     assert '  .DispCoeff1Mu "2"' in code
     assert '  .DispCoeff2Mu "1759.29"' in code
     assert '  .DispCoeff3Mu "50"' in code
-    assert '  .DispCoeff4Mu "1256.64"' in code
+    assert '  .DispCoeff4Mu "0"' in code
+    assert '  .DispCoeff4MuX "0"' in code
+    assert '  .DispCoeff4MuY "0"' in code
+    assert '  .DispCoeff4MuZ "1256.64"' in code
+
+    _, ex = run(
+        "material create",
+        {
+            **BASE,
+            "name": "fer_x",
+            "model": "ferrite",
+            "saturation_magnetization_ka_m": 140,
+            "linewidth_oe": 50,
+            "applied_field_ka_m": 100,
+            "applied_field_axis": "x",
+        },
+    )
+    code = ex.history[0][1]
+    assert '  .DispCoeff4Mu "0"' in code
+    assert '  .DispCoeff4MuX "1256.64"' in code
+    assert '  .DispCoeff4MuY "0"' in code
+    assert '  .DispCoeff4MuZ "0"' in code
 
     _, ex = run(
         "material create",

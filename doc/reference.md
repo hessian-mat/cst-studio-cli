@@ -890,6 +890,7 @@ Create a custom material: basic, lossy metal, anisotropic, or a dispersive model
 | `--saturation-magnetization-ka-m` | float | - | Ferrite saturation magnetization in kA/m. |
 | `--linewidth-oe` | float | - | Ferrite linewidth in Oe. |
 | `--applied-field-ka-m` | float | 0.0 | Ferrite applied field in kA/m. |
+| `--applied-field-axis` | choice: x, y, z | "z" | Axis of the ferrite applied bias field (Gyrotropic Gauss model). |
 | `--temp-coeff-epsilon-ppm-k` | float | 0.0 | Temperature coefficient of epsilon. |
 | `--temp-coeff-conductivity` | float | 0.0 | Temperature coefficient of conductivity. |
 | `--reference-temp-c` | float | 25.0 | Reference temperature in Celsius. |

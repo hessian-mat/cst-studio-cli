@@ -212,6 +212,10 @@ class MaterialCreateInput(ProjectInput):
     )
     linewidth_oe: float | None = Field(default=None, gt=0, description="Ferrite linewidth in Oe.")
     applied_field_ka_m: float = Field(default=0.0, ge=0, description="Ferrite applied field in kA/m.")
+    applied_field_axis: Literal["x", "y", "z"] = Field(
+        default="z",
+        description="Axis of the ferrite applied bias field (Gyrotropic Gauss model).",
+    )
     temp_coeff_epsilon_ppm_k: float = Field(default=0.0, description="Temperature coefficient of epsilon.")
     temp_coeff_conductivity: float = Field(default=0.0, description="Temperature coefficient of conductivity.")
     reference_temp_c: float = Field(default=25.0, description="Reference temperature in Celsius.")
@@ -331,7 +335,12 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .set_value("DispCoeff1Mu", 2.0)
             .set_value("DispCoeff2Mu", f"{four_pi_ms_g:.6g}")
             .set_value("DispCoeff3Mu", args.linewidth_oe)
-            .set_value("DispCoeff4Mu", f"{bias_oe:.6g}")
+            # DispCoeff4Mu is the H0 vector of the gyrotropic model: the scalar
+            # setter biases every axis, so zero it and set the requested axis only.
+            .set_value("DispCoeff4Mu", 0)
+            .set_value("DispCoeff4MuX", f"{bias_oe if args.applied_field_axis == 'x' else 0:.6g}")
+            .set_value("DispCoeff4MuY", f"{bias_oe if args.applied_field_axis == 'y' else 0:.6g}")
+            .set_value("DispCoeff4MuZ", f"{bias_oe if args.applied_field_axis == 'z' else 0:.6g}")
             .call("Create")
             .build()
         )
@@ -493,6 +502,9 @@ _HISTORY_KEY_MAP: dict[str, str] = {
     "DispCoeff2Mu": "saturation_magnetization_4pi_ms_g",
     "DispCoeff3Mu": "linewidth_oe",
     "DispCoeff4Mu": "applied_field_oe",
+    "DispCoeff4MuX": "applied_field_x_oe",
+    "DispCoeff4MuY": "applied_field_y_oe",
+    "DispCoeff4MuZ": "applied_field_z_oe",
     "GyroMuFreq": "reference_frequency_ghz",
     "UseSISystem": "use_si_system",
 }
@@ -650,6 +662,23 @@ def _load_project_material_history(project_path: str) -> dict[str, dict[str, Any
         for raw_key, mapped_key in _HISTORY_KEY_MAP.items():
             if raw_key in params:
                 normalized[mapped_key] = params[raw_key]
+        # New Gyrotropic Gauss definitions give the bias as a vector (Hx, Hy, Hz):
+        # report the magnitude as applied_field_oe and the axis when it is single-axis.
+        components = {
+            axis: normalized.pop(f"applied_field_{axis}_oe", None)
+            for axis in ("x", "y", "z")
+        }
+        if any(value is not None for value in components.values()):
+            numeric = {
+                axis: float(value or 0.0)
+                for axis, value in components.items()
+                if isinstance(value, (int, float)) or value is None
+            }
+            nonzero = [axis for axis, value in numeric.items() if abs(value) > 0]
+            if len(nonzero) == 1:
+                axis = nonzero[0]
+                normalized["applied_field_oe"] = numeric[axis]
+                normalized["applied_field_axis"] = axis
         if normalized:
             result[name] = normalized
     return result
