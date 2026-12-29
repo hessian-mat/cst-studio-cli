@@ -1279,7 +1279,6 @@ Add a discrete (lumped) port between two points.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--port-number` | int | required | Port number. |
-| `--label` | str | "" | Optional port label. |
 | `--port-type` | choice: s_parameter, voltage, current | "s_parameter" | Discrete port type. |
 | `--impedance` | float | 50.0 | Reference impedance in ohms. |
 | `--voltage-amplitude` | float | 1.0 | Voltage amplitude (voltage type). |
@@ -1315,7 +1314,6 @@ Add a discrete face port between two picked edges of solids.
 | `--reverse-projection` | bool | false | Project the second picked edge onto the first. |
 | `--face-type` | choice: linear, curved | "linear" | Port face geometry: linear or curved. |
 | `--allow-full-size` | bool | true | Let the active port area extend over the complete port face (tetrahedral frequency-domain solver). |
-| `--label` | str | "" | Optional port label. |
 | `--edge1` | str | required | First port edge as 'component:solid@x,y,z' (a point on the edge). |
 | `--edge2` | str | required | Second port edge as 'component:solid@x,y,z' (a point on the edge). |
 

@@ -41,7 +41,6 @@ class WaveguidePortInput(ProjectInput):
 
 class DiscretePortInput(ProjectInput):
     port_number: int = Field(ge=1, le=999, description="Port number.")
-    label: str = Field(default="", description="Optional port label.")
     port_type: DiscreteType = Field(default="s_parameter", description="Discrete port type.")
     impedance: float = Field(default=50.0, gt=0, description="Reference impedance in ohms.")
     voltage_amplitude: float = Field(
@@ -104,7 +103,6 @@ class DiscreteFacePortInput(ProjectInput):
             "(tetrahedral frequency-domain solver)."
         ),
     )
-    label: str = Field(default="", description="Optional port label.")
     edge1: PointSpec = Field(
         description="First port edge as 'component:solid@x,y,z' (a point on the edge)."
     )
@@ -220,7 +218,6 @@ def create_discrete(args: DiscretePortInput, ctx: ToolContext) -> dict[str, Any]
         VBABuilder("DiscretePort")
         .call("Reset")
         .set_value("PortNumber", args.port_number)
-        .set("Label", args.label)
         .set("Type", cst_type)
         .set_value("Impedance", args.impedance)
         .set_value("Voltage", args.voltage_amplitude)
@@ -258,7 +255,6 @@ def create_discrete_face(args: DiscreteFacePortInput, ctx: ToolContext) -> dict[
         VBABuilder("DiscreteFacePort")
         .call("Reset")
         .set_value("PortNumber", args.port_number)
-        .set("Label", args.label)
         .set("Type", _DISCRETE_TYPE_MAP[args.port_type])
         .set_value("Impedance", args.impedance)
         .set_value("VoltageAmplitude", args.voltage_amplitude)

@@ -112,7 +112,6 @@ def test_port_create_waveguide_discrete_lumped() -> None:
     code = last_code(ex)
     assert code.startswith("With DiscretePort\n  .Reset\n")
     assert '  .PortNumber "2"' in code
-    assert '  .Label ""' in code
     assert '  .Type "Voltage"' in code
     assert '  .Impedance "50"' in code
     assert '  .SetP1 False, "0", "0", "0"' in code
@@ -249,7 +248,6 @@ def test_port_create_discrete_face() -> None:
         "With DiscreteFacePort\n"
         "  .Reset\n"
         '  .PortNumber "1"\n'
-        '  .Label ""\n'
         '  .Type "Sparameter"\n'
         '  .Impedance "50"\n'
         '  .VoltageAmplitude "1"\n'
@@ -290,14 +288,12 @@ def test_port_create_discrete_face() -> None:
             "reverse_projection": True,
             "face_type": "curved",
             "allow_full_size": False,
-            "label": "feed",
             "edge1": "component1:box@1,2,3",
             "edge2": "component1:box@1,2,4",
         },
     )
     code = ex.history[1][1]
     assert '  .PortNumber "2"\n' in code
-    assert '  .Label "feed"\n' in code
     assert '  .Type "Current"\n' in code
     assert '  .Impedance "75"\n' in code
     assert '  .VoltageAmplitude "2.5"\n' in code
@@ -382,13 +378,11 @@ def test_port_create_discrete_options() -> None:
             "radius": 0.05,
             "invert_direction": True,
             "local_coordinates": True,
-            "label": "feed",
             "x1": 0, "y1": 0, "z1": 0,
             "x2": 0, "y2": 0, "z2": 1,
         },
     )
     code = last_code(ex)
-    assert '  .Label "feed"\n' in code
     assert '  .Impedance "75"\n' in code
     assert '  .Voltage "2"\n' in code
     assert '  .Current "0.5"\n' in code
