@@ -38,9 +38,9 @@ parameters and options.
 - **Exit codes** — `0` for success, `1` for any error (including argument-parsing errors and
   a failed step in `batch`). `Ctrl+C` returns `1`.
 - **Text rendering** — dictionaries render as `key: value` lines, lists of records as
-  aligned tables, `true`/`false` as `yes`/`no`, empty results as `ok`. Non-ASCII
-  characters are transliterated to ASCII (`->`, `>=`, `ohm`, ...). Errors render as
-  `error: <type>` plus the message and optional hint.
+  vertical `- key: value` blocks (one block per record), `true`/`false` as `yes`/`no`,
+  empty results as `ok`. Non-ASCII characters are transliterated to ASCII (`->`, `>=`,
+  `ohm`, ...). Errors render as `error: <type>` plus the message and optional hint.
 - **`CST_FORMAT`** — sets the default format when no flag is given. Precedence is
   `--json` > `-f/--format` > `CST_FORMAT` > `text`. A blank environment value is ignored;
   any other value must be one of `text`, `json`, `json-pretty` or the call fails with

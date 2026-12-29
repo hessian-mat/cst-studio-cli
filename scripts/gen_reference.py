@@ -62,11 +62,6 @@ META_COMMANDS: tuple[
         ),
     ),
     (
-        ("skills",),
-        "Install and manage the cst-cli agent skill for AI agent harnesses.",
-        (),
-    ),
-    (
         ("skills", "install"),
         "Install the cst-cli skill into detected agent harnesses (or the named targets).",
         (

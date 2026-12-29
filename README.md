@@ -93,7 +93,7 @@ a call without invoking the tool.
 | [docs/getting-started.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/getting-started.md) | Requirements, installation, `doctor`, connecting to CST |
 | [docs/cli.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/cli.md) | Output formats, argument sources, types, dry-run, batch, errors, environment variables |
 | [docs/workflows.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/workflows.md) | End-to-end recipes per area: modeling, simulation, results, scripting |
-| [docs/reference.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/reference.md) | Generated reference for all 146 commands across 21 groups and their parameters |
+| [docs/reference.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/reference.md) | Generated reference for all 145 commands across 21 groups and their parameters |
 | [docs/troubleshooting.md](https://github.com/hessian-mat/cst-studio-cli/blob/main/docs/troubleshooting.md) | Diagnosing discovery, ABI, locking, dialog and argument problems |
 
 ## Licensing

@@ -129,7 +129,7 @@ def _scalar(value: Any) -> str:
     return str(value)
 
 
-def _render_table(rows: list[dict[str, Any]], indent: int) -> list[str]:
+def _render_records(rows: list[dict[str, Any]], indent: int) -> list[str]:
     keys: list[str] = []
     for row in rows:
         for key in row:
@@ -137,13 +137,19 @@ def _render_table(rows: list[dict[str, Any]], indent: int) -> list[str]:
                 keys.append(key)
     if not keys:
         return []
-    body = [[_scalar(row.get(key)) for key in keys] for row in rows]
-    widths = [max(len(key), *(len(row[i]) for row in body)) for i, key in enumerate(keys)]
     pad = " " * indent
-    lines = [pad + "  ".join(key.ljust(widths[i]) for i, key in enumerate(keys)).rstrip()]
-    lines.append(pad + "  ".join("-" * widths[i] for i in range(len(keys))).rstrip())
-    for row in body:
-        lines.append(pad + "  ".join(row[i].ljust(widths[i]) for i in range(len(keys))).rstrip())
+    lines: list[str] = []
+    for row in rows:
+        first = True
+        for key in keys:
+            value = row.get(key)
+            if value is None:
+                continue
+            prefix = f"{pad}- {key}: " if first else f"{pad}  {key}: "
+            lines.append(prefix + _scalar(value))
+            first = False
+        if first:
+            lines.append(f"{pad}- (empty)")
     return lines
 
 
@@ -167,7 +173,7 @@ def _render_value(value: Any, indent: int, lines: list[str]) -> None:
                     lines.append(f"{pad}{key}: []")
                 elif all(isinstance(row, dict) for row in item):
                     lines.append(f"{pad}{key}:")
-                    lines.extend(_render_table(item, indent + 2))
+                    lines.extend(_render_records(item, indent + 2))
                 elif all(not isinstance(row, (dict, list)) for row in item):
                     lines.append(f"{pad}{key}: " + ", ".join(_scalar(row) for row in item))
                 else:
@@ -176,7 +182,7 @@ def _render_value(value: Any, indent: int, lines: list[str]) -> None:
                 lines.append(f"{pad}{key}: {_scalar(item)}")
     elif isinstance(value, list):
         if value and all(isinstance(row, dict) for row in value):
-            lines.extend(_render_table(value, indent))
+            lines.extend(_render_records(value, indent))
         elif all(not isinstance(row, (dict, list)) for row in value):
             lines.append(pad + ", ".join(_scalar(row) for row in value))
         else:

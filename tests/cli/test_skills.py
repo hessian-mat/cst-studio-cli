@@ -411,10 +411,10 @@ def test_cli_skills_path_and_help(fake_env: dict[str, Path]) -> None:
         assert flag in out.split("Other options:")[0]
 
 
-def test_cli_bare_skills_runs_status(fake_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_bare_skills_shows_help(fake_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(fake_env["project"])
-    code, payload, _ = run_json(["skills"])
+    code, out, err = run_cli(["skills"])
     assert code == 0
-    assert payload["data"]["action"] == "status"
-    assert isinstance(payload["data"]["results"], list)
-    assert any(row["target"] == "claude" for row in payload["data"]["results"])
+    assert "Usage: cst-cli skills" in out
+    assert "install" in out and "status" in out
+    assert err == ""

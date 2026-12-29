@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 146 commands across 21 groups. Every command accepts the
+`cst-cli` exposes 145 commands across 21 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -33,7 +33,7 @@ geometry-create-brick`).
 | [`result`](#result) | 5 | Result listing, reads and exports. |
 | [`session`](#session) | 3 | Attach to, detach from and inspect a CST session. |
 | [`simulation`](#simulation) | 6 | Start, stop, wait and inspect solver runs. |
-| [`skills`](#skills) | 6 | Install and manage the cst-cli agent skill for AI agent harnesses. |
+| [`skills`](#skills) | 5 | Install and manage the cst-cli agent skill for AI agent harnesses. |
 | [`solver`](#solver) | 11 | Solver configuration. |
 | [`tool`](#tool) | 2 | Inspect the tool catalog. |
 | [`vba`](#vba) | 3 | Raw VBA passthrough and VBA object reference. |
@@ -1279,12 +1279,15 @@ Add a discrete (lumped) port between two points.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--port-number` | int | required | Port number. |
+| `--label` | str | "" | Optional port label. |
 | `--port-type` | choice: s_parameter, voltage, current | "s_parameter" | Discrete port type. |
 | `--impedance` | float | 50.0 | Reference impedance in ohms. |
 | `--voltage-amplitude` | float | 1.0 | Voltage amplitude (voltage type). |
 | `--current-amplitude` | float | 1.0 | Current amplitude (current type). |
 | `--monitor` | bool | true | Monitor voltage and current of the port. |
 | `--radius` | float | 0.01 | Discrete port radius. |
+| `--invert-direction` | bool | false | Reverse the orientation of the port. |
+| `--local-coordinates` | bool | false | Use local coordinates. |
 | `--x1` | number or expression | required | Start point X. |
 | `--y1` | number or expression | required | Start point Y. |
 | `--z1` | number or expression | required | Start point Z. |
@@ -1803,18 +1806,11 @@ Install and manage the cst-cli agent skill for AI agent harnesses.
 
 | Command | Description |
 | --- | --- |
-| `skills` | Install and manage the cst-cli agent skill for AI agent harnesses. |
 | `skills install` | Install the cst-cli skill into detected agent harnesses (or the named targets). |
 | `skills path` | Print the packaged skill directory and the install locations per harness. |
 | `skills status` | Show every supported harness, whether it is detected, and its install state. |
 | `skills uninstall` | Remove only the skill copies and blocks managed by cst-cli skills. |
 | `skills update` | Refresh installed copies of the cst-cli skill from this package. |
-
-### skills
-
-Install and manage the cst-cli agent skill for AI agent harnesses.
-
-Takes only the global options listed above.
 
 ### skills install
 

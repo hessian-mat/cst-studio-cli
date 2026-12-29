@@ -4,6 +4,32 @@ import json
 
 from cli_util import run_cli, run_json
 
+from cst_studio_cli.cli.output import render_data
+
+
+def test_record_lists_render_vertically() -> None:
+    data = {"rows": [{"a": 1, "b": 2}, {"a": 3, "b": 4}]}
+    text = render_data(data)
+    assert text == (
+        "rows:\n"
+        "  - a: 1\n"
+        "    b: 2\n"
+        "  - a: 3\n"
+        "    b: 4"
+    )
+
+    wide = {
+        "design_environments": [
+            {"pid": 6476, "exe": "x" * 200, "open_projects": []},
+            {"pid": 6552, "exe": "y", "open_projects_error": "boom"},
+        ]
+    }
+    text = render_data(wide)
+    assert "design_environments:\n  - pid: 6476\n    exe: " in text
+    assert "\n  - pid: 6552\n    exe: y\n" in text
+    assert "    open_projects_error: boom" in text
+    assert "|" not in text and "---" not in text
+
 
 def test_success_envelope_is_minimal() -> None:
     code, payload, err = run_json(["python", "--code", "result = 1 + 1"])

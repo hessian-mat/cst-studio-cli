@@ -649,19 +649,11 @@ def _make_skills_path_command() -> CliCommand:
     )
 
 
-def _skills_default_callback(**kwargs: Any) -> Any:
-    ctx = click.get_current_context()
-    if ctx.invoked_subcommand is not None:
-        return None
-    return _skills_status_run(None, "auto", Path.cwd(), False)
-
-
 def _skills_group() -> CliGroup:
     group = CliGroup(
         "skills",
         help="Install and manage the cst-cli agent skill for AI agent harnesses.",
         params=_global_options(),
-        callback=_skills_default_callback,
     )
     group.add_command(_make_skills_install_command("install", update=False))
     group.add_command(_make_skills_install_command("update", update=True))

@@ -36,7 +36,7 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 146 commands across 21 groups. The CLI describes itself; do
+`cst-cli` exposes 145 commands across 21 groups. The CLI describes itself; do
 not invent flags:
 
 ```bash

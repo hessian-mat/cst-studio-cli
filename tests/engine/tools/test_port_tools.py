@@ -112,10 +112,12 @@ def test_port_create_waveguide_discrete_lumped() -> None:
     code = last_code(ex)
     assert code.startswith("With DiscretePort\n  .Reset\n")
     assert '  .PortNumber "2"' in code
+    assert '  .Label ""' in code
     assert '  .Type "Voltage"' in code
     assert '  .Impedance "50"' in code
     assert '  .SetP1 False, "0", "0", "0"' in code
     assert '  .SetP2 False, "0", "0", "1"' in code
+    assert '  .InvertDirection "False"' in code
     assert '  .Monitor "True"' in code
     assert "  .Create\nEnd With" in code
 
@@ -378,13 +380,19 @@ def test_port_create_discrete_options() -> None:
             "current_amplitude": 0.5,
             "monitor": False,
             "radius": 0.05,
+            "invert_direction": True,
+            "local_coordinates": True,
+            "label": "feed",
             "x1": 0, "y1": 0, "z1": 0,
             "x2": 0, "y2": 0, "z2": 1,
         },
     )
     code = last_code(ex)
+    assert '  .Label "feed"\n' in code
     assert '  .Impedance "75"\n' in code
     assert '  .Voltage "2"\n' in code
     assert '  .Current "0.5"\n' in code
+    assert '  .InvertDirection "True"\n' in code
+    assert '  .LocalCoordinates "True"\n' in code
     assert '  .Monitor "False"\n' in code
     assert '  .Radius "0.05"\n' in code

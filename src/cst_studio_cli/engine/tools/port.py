@@ -41,6 +41,7 @@ class WaveguidePortInput(ProjectInput):
 
 class DiscretePortInput(ProjectInput):
     port_number: int = Field(ge=1, le=999, description="Port number.")
+    label: str = Field(default="", description="Optional port label.")
     port_type: DiscreteType = Field(default="s_parameter", description="Discrete port type.")
     impedance: float = Field(default=50.0, gt=0, description="Reference impedance in ohms.")
     voltage_amplitude: float = Field(
@@ -53,6 +54,10 @@ class DiscretePortInput(ProjectInput):
         default=True, description="Monitor voltage and current of the port."
     )
     radius: float = Field(default=0.01, gt=0, description="Discrete port radius.")
+    invert_direction: bool = Field(
+        default=False, description="Reverse the orientation of the port."
+    )
+    local_coordinates: bool = Field(default=False, description="Use local coordinates.")
     x1: Dimension = Field(description="Start point X.")
     y1: Dimension = Field(description="Start point Y.")
     z1: Dimension = Field(description="Start point Z.")
@@ -215,14 +220,15 @@ def create_discrete(args: DiscretePortInput, ctx: ToolContext) -> dict[str, Any]
         VBABuilder("DiscretePort")
         .call("Reset")
         .set_value("PortNumber", args.port_number)
+        .set("Label", args.label)
         .set("Type", cst_type)
         .set_value("Impedance", args.impedance)
         .set_value("Voltage", args.voltage_amplitude)
         .set_value("Current", args.current_amplitude)
         .set_point("SetP1", args.x1, args.y1, args.z1)
         .set_point("SetP2", args.x2, args.y2, args.z2)
-        .set("InvertDirection", "False")
-        .set("LocalCoordinates", "False")
+        .set_bool("InvertDirection", args.invert_direction)
+        .set_bool("LocalCoordinates", args.local_coordinates)
         .set_bool("Monitor", args.monitor)
         .set_value("Radius", args.radius)
         .call("Create")

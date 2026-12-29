@@ -11,7 +11,6 @@ GENERATOR_PATH = REPO_ROOT / "scripts" / "gen_reference.py"
 META_COMMANDS = {
     "tool list",
     "tool describe",
-    "skills",
     "skills install",
     "skills update",
     "skills status",
