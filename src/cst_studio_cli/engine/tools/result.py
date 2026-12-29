@@ -676,10 +676,7 @@ def _farfield_grid_payload(
 
 @tool(
     path=("result", "list"),
-    description=(
-        "List result tree items: 1D results read from the project file, plus 2D/3D "
-        "field and far-field nodes from the live CST result tree when the project is open."
-    ),
+    description="List result tree items.",
 )
 def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
     one_d = results_core.list_items(
@@ -739,10 +736,7 @@ def result_list(args: ResultListInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("result", "get"),
-    description=(
-        "Read one result item: 1D curves from the project file, 2D/3D field nodes and "
-        "far-field monitors through the live CST modeler."
-    ),
+    description="Read one result item.",
 )
 def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
     path = _normalize_path(args.result_path)
@@ -770,10 +764,7 @@ def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("result", "export"),
-    description=(
-        "Export a result item through CST's exporters: csv/ascii (ASCIIExport of the "
-        "selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters)."
-    ),
+    description="Export a result item.",
 )
 def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
     target = _prepare_output(args.output, args.project_path)
@@ -845,10 +836,7 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("result", "runs"),
-    description=(
-        "List result run IDs and subprojects of a project; with --run-id also return "
-        "that run's parameter combination."
-    ),
+    description="List result run IDs and subprojects.",
 )
 def result_runs(args: ResultRunsInput, ctx: ToolContext) -> dict[str, Any]:
     runs = results_core.list_runs(
@@ -880,7 +868,7 @@ def result_runs(args: ResultRunsInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("result", "clear"),
-    description="Delete simulation results from the current CST project.",
+    description="Delete simulation results from the project.",
 )
 def result_clear(args: ResultClearInput, ctx: ToolContext) -> dict[str, Any]:
     executed = execute_now(ctx, args.project_path, "DeleteResults", validate=True)

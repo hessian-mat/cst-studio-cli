@@ -378,8 +378,8 @@ class ExtrudeInput(ShapeInput):
     faces: list[FaceSpec] = Field(
         default_factory=list,
         description=(
-            "Faces to extrude as 'component:solid:face_id' or 'component:solid@x,y,z' "
-            "(repeatable --faces); picked-face mode, cannot be combined with points."
+            "Faces to extrude: 'component:solid:face_id' or 'component:solid@x,y,z' "
+            "(faces mode)"
         ),
     )
     height: Dimension | None = Field(
@@ -589,8 +589,8 @@ class RotateInput(ShapeInput):
     face: FaceSpec | None = Field(
         default=None,
         description=(
-            "Face to rotate as 'component:solid:face_id' or 'component:solid@x,y,z' "
-            "(picked-face mode), cannot be combined with points."
+            "Face to rotate: 'component:solid:face_id' or 'component:solid@x,y,z' "
+            "(faces mode)"
         ),
     )
     angle: Dimension = Field(description="Rotation angle in degrees.")

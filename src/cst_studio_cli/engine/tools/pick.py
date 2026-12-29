@@ -294,10 +294,7 @@ def _query_pick_state(ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("pick", "resolve"),
-    description=(
-        "Resolve the nearest edge or face id at a global coordinate on a solid "
-        "(read-only; does not change the current selection)."
-    ),
+    description="Resolve an edge or face id at a point on a solid.",
 )
 def pick_resolve(args: PickResolveInput, ctx: ToolContext) -> dict[str, Any]:
     component, solid_name, (x, y, z) = parse_point_spec(args.at)
@@ -316,10 +313,7 @@ def pick_resolve(args: PickResolveInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("pick", "add"),
-    description=(
-        "Add an edge, face or point to the active CST selection by coordinate or id "
-        "(session-only selection state; does not create history)."
-    ),
+    description="Add an edge, face or point to the CST selection.",
 )
 def pick_add(args: PickAddInput, ctx: ToolContext) -> dict[str, Any]:
     before = _query_pick_state(ctx)
@@ -398,7 +392,7 @@ def pick_add(args: PickAddInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("pick", "list"),
-    description="List the edges, faces and points currently picked in the CST session.",
+    description="List picked edges, faces and points.",
 )
 def pick_list(args: PickListInput, ctx: ToolContext) -> dict[str, Any]:
     state = _query_pick_state(ctx)
@@ -413,7 +407,7 @@ def pick_list(args: PickListInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("pick", "clear"),
-    description="Clear all picks (edges, faces and points) in the CST session.",
+    description="Clear all picks in the CST session.",
 )
 def pick_clear(args: PickClearInput, ctx: ToolContext) -> dict[str, Any]:
     executed = execute_now(ctx, args.project_path, "Pick.ClearAllPicks", validate=True)

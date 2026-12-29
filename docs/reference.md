@@ -327,7 +327,7 @@ Geometry creation, booleans, transforms and entity edits.
 | `geometry insert` | Insert one solid into another (boolean insert). |
 | `geometry intersect` | Intersect two solids (boolean intersection). |
 | `geometry list` | List geometry entities from the verified working project. |
-| `geometry loft` | Loft between faces given with repeatable --faces 'component:solid:face_id' or 'component:solid@x,y,z' arguments. |
+| `geometry loft` | Loft between faces. |
 | `geometry rename` | Rename a geometry entity. |
 | `geometry set-color` | Set the display color of a geometry entity. |
 | `geometry subtract` | Subtract one solid from another (boolean difference). |
@@ -349,7 +349,7 @@ Create a rectangular brick with parameter-expression capable bounds.
 | `--name` | str | required | Solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--x-min` | number or expression | required | X range minimum (number or parameter expression). |
+| `--x-min` | number or expression | required | X range minimum. |
 | `--x-max` | number or expression | required | X range maximum. |
 | `--y-min` | number or expression | required | Y range minimum. |
 | `--y-max` | number or expression | required | Y range maximum. |
@@ -450,7 +450,7 @@ Extrude a 2D profile polygon or picked faces into a 3D solid.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [x, y] coordinate pairs (profile mode). |
-| `--faces` | list[str] | `[]` | Faces to extrude as 'component:solid:face_id' or 'component:solid@x,y,z' (repeatable --faces); picked-face mode, cannot be combined with points. |
+| `--faces` | list[str] | `[]` | Faces to extrude: 'component:solid:face_id' or 'component:solid@x,y,z' (faces mode) |
 | `--height` | number or expression | - | Extrusion height (required; parameter expressions allowed). |
 | `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
 | `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
@@ -550,7 +550,7 @@ Create a solid by rotating a 2D profile polygon or a picked face around an axis.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [u, v] coordinate pairs in the rotation plane (profile mode): u along the radial vector, v along the rotation axis. |
-| `--face` | str | - | Face to rotate as 'component:solid:face_id' or 'component:solid@x,y,z' (picked-face mode), cannot be combined with points. |
+| `--face` | str | - | Face to rotate: 'component:solid:face_id' or 'component:solid@x,y,z' (faces mode) |
 | `--angle` | number or expression | required | Rotation angle in degrees. |
 | `--axis` | choice: x, y, z | "z" | Rotation axis direction, through the origin point. |
 | `--origin-x` | number or expression | 0 | Rotation origin / axis point X. |
@@ -683,7 +683,7 @@ List geometry entities from the verified working project.
 
 ### geometry loft
 
-Loft between faces given with repeatable --faces 'component:solid:face_id' or 'component:solid@x,y,z' arguments.
+Loft between faces.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -691,7 +691,7 @@ Loft between faces given with repeatable --faces 'component:solid:face_id' or 'c
 | `--name` | str | required | Loft solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--faces` | list[str] | required | Faces to loft as 'component:solid:face_id' or 'component:solid@x,y,z' (repeatable --faces). |
+| `--faces` | list[str] | `[]` | Faces to loft: 'component:solid:face_id' or 'component:solid@x,y,z' (faces mode) |
 | `--tangency` | int | 0 | Loft tangency. |
 | `--minimize-twist` | bool | true | Minimize twist between faces. |
 
@@ -1208,14 +1208,14 @@ Coordinate-based picking and session selection state.
 
 | Command | Description |
 | --- | --- |
-| `pick add` | Add an edge, face or point to the active CST selection by coordinate or id (session-only selection state; does not create history). |
-| `pick clear` | Clear all picks (edges, faces and points) in the CST session. |
-| `pick list` | List the edges, faces and points currently picked in the CST session. |
-| `pick resolve` | Resolve the nearest edge or face id at a global coordinate on a solid (read-only; does not change the current selection). |
+| `pick add` | Add an edge, face or point to the CST selection. |
+| `pick clear` | Clear all picks in the CST session. |
+| `pick list` | List picked edges, faces and points. |
+| `pick resolve` | Resolve an edge or face id at a point on a solid. |
 
 ### pick add
 
-Add an edge, face or point to the active CST selection by coordinate or id (session-only selection state; does not create history).
+Add an edge, face or point to the CST selection.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1232,7 +1232,7 @@ Add an edge, face or point to the active CST selection by coordinate or id (sess
 
 ### pick clear
 
-Clear all picks (edges, faces and points) in the CST session.
+Clear all picks in the CST session.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1240,7 +1240,7 @@ Clear all picks (edges, faces and points) in the CST session.
 
 ### pick list
 
-List the edges, faces and points currently picked in the CST session.
+List picked edges, faces and points.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1248,7 +1248,7 @@ List the edges, faces and points currently picked in the CST session.
 
 ### pick resolve
 
-Resolve the nearest edge or face id at a global coordinate on a solid (read-only; does not change the current selection).
+Resolve an edge or face id at a point on a solid.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1618,15 +1618,15 @@ Result listing, reads and exports.
 
 | Command | Description |
 | --- | --- |
-| `result clear` | Delete simulation results from the current CST project. |
-| `result export` | Export a result item through CST's exporters: csv/ascii (ASCIIExport of the selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters). |
-| `result get` | Read one result item: 1D curves from the project file, 2D/3D field nodes and far-field monitors through the live CST modeler. |
-| `result list` | List result tree items: 1D results read from the project file, plus 2D/3D field and far-field nodes from the live CST result tree when the project is open. |
-| `result runs` | List result run IDs and subprojects of a project; with --run-id also return that run's parameter combination. |
+| `result clear` | Delete simulation results from the project. |
+| `result export` | Export a result item. |
+| `result get` | Read one result item. |
+| `result list` | List result tree items. |
+| `result runs` | List result run IDs and subprojects. |
 
 ### result clear
 
-Delete simulation results from the current CST project.
+Delete simulation results from the project.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1634,7 +1634,7 @@ Delete simulation results from the current CST project.
 
 ### result export
 
-Export a result item through CST's exporters: csv/ascii (ASCIIExport of the selected node), ffs (far-field source file) or touchstone (S/Y/Z parameters).
+Export a result item.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1661,7 +1661,7 @@ Export a result item through CST's exporters: csv/ascii (ASCIIExport of the sele
 
 ### result get
 
-Read one result item: 1D curves from the project file, 2D/3D field nodes and far-field monitors through the live CST modeler.
+Read one result item.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1676,7 +1676,7 @@ Read one result item: 1D curves from the project file, 2D/3D field nodes and far
 
 ### result list
 
-List result tree items: 1D results read from the project file, plus 2D/3D field and far-field nodes from the live CST result tree when the project is open.
+List result tree items.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -1688,7 +1688,7 @@ List result tree items: 1D results read from the project file, plus 2D/3D field 
 
 ### result runs
 
-List result run IDs and subprojects of a project; with --run-id also return that run's parameter combination.
+List result run IDs and subprojects.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |

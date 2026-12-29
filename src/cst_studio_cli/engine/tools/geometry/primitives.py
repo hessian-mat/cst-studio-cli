@@ -201,7 +201,7 @@ def ecylinder_block(
 
 
 class BrickInput(ShapeInput):
-    x_min: Dimension = Field(description="X range minimum (number or parameter expression).")
+    x_min: Dimension = Field(description="X range minimum.")
     x_max: Dimension = Field(description="X range maximum.")
     y_min: Dimension = Field(description="Y range minimum.")
     y_max: Dimension = Field(description="Y range maximum.")

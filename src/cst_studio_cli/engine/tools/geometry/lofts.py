@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ...vba import VBABuilder, validate_name, vba_escape
 from ...vba.safety import is_dimension_number
@@ -119,14 +119,20 @@ class LoftInput(ProjectInput):
     component: Name = Field(default="component1", description="Component name.")
     material: Name = Field(default="PEC", description="Material name.")
     faces: list[FaceSpec] = Field(
-        min_length=1,
+        default_factory=list,
         description=(
-            "Faces to loft as 'component:solid:face_id' or 'component:solid@x,y,z' "
-            "(repeatable --faces)."
+            "Faces to loft: 'component:solid:face_id' or 'component:solid@x,y,z' "
+            "(faces mode)"
         ),
     )
     tangency: int = Field(default=0, description="Loft tangency.")
     minimize_twist: bool = Field(default=True, description="Minimize twist between faces.")
+
+    @model_validator(mode="after")
+    def _check_faces(self) -> "LoftInput":
+        if not self.faces:
+            raise ValueError("faces is required")
+        return self
 
 
 @tool(
@@ -301,10 +307,7 @@ def create_horn(args: HornInput, ctx: ToolContext) -> dict[str, Any]:
 
 @tool(
     path=("geometry", "loft"),
-    description=(
-        "Loft between faces given with repeatable --faces 'component:solid:face_id' "
-        "or 'component:solid@x,y,z' arguments."
-    ),
+    description="Loft between faces.",
 )
 def loft(args: LoftInput, ctx: ToolContext) -> dict[str, Any]:
     parsed = resolve_face_specs(ctx, args.faces)
