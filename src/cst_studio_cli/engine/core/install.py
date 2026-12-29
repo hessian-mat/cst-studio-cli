@@ -179,7 +179,6 @@ def _enable_cst_paths(root: Path | str) -> None:
 
 
 def enable_cst_imports(root: Path | str | None = None) -> Path:
-    """Add the CST Python libraries to sys.path / DLL search and return the root."""
     if root is None:
         found, _source = discover_root()
     else:

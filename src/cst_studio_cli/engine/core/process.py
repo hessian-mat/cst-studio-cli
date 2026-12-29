@@ -52,7 +52,6 @@ _USAGE_ERRORS = (
 
 
 def _detailed_info(proc: Any, info: dict[str, Any]) -> dict[str, Any]:
-    """Fetch the heavy process attributes only for already-matched processes."""
     missing = [attr for attr in _DETAIL_ATTRS if attr not in info]
     if not missing:
         return info
@@ -66,7 +65,6 @@ def _detailed_info(proc: Any, info: dict[str, Any]) -> dict[str, Any]:
 
 
 def _sample_cpu_percent(processes: list[Any], sample_seconds: float) -> dict[int, float]:
-    """Measure per-process CPU usage over a short shared sampling window."""
     samples: dict[int, float] = {}
     if sample_seconds <= 0 or not processes:
         return samples

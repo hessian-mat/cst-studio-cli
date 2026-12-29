@@ -54,11 +54,6 @@ def execute_now(
 
 
 def query_kv_lines(fields: list[tuple[str, str]]) -> list[str]:
-    """Build VBA printing ``key<TAB>value`` per expression.
-
-    Each expression is isolated with ``On Error Resume Next`` so one
-    unavailable value does not abort the whole query.
-    """
     lines = ["Dim cstQVal As String", "On Error Resume Next"]
     for key, expression in fields:
         lines += [
@@ -100,7 +95,6 @@ def to_scaler(text: Any) -> Any:
 
 
 def query_line(ctx: ToolContext, lines: list[str] | str) -> list[str]:
-    """Run a read-only query through the executor's query channel."""
     code = "\n".join(lines) if not isinstance(lines, str) else lines
     return ctx.require_executor().query(code)
 

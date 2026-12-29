@@ -249,7 +249,6 @@ def _mask_code(code: str, brackets: bool) -> str:
 
 
 def validate_vba_input(vba_code: str) -> str:
-    """Scan raw VBA for dangerous patterns; return the code unchanged if safe."""
     if not isinstance(vba_code, str):
         raise VbaValidationError("VBA code must be a string")
     if _CONTROL_CHARS_RE.search(vba_code):
@@ -259,7 +258,6 @@ def validate_vba_input(vba_code: str) -> str:
     normalized = _normalize_newlines(vba_code)
     match = _RAW_DANGEROUS_VBA_RE.search(_LINE_CONTINUATION_RE.sub(" ", normalized))
     if not match:
-        # Mask both ways so tokenizer ambiguity in `[...]` can't hide code.
         for brackets in (False, True):
             match = _DANGEROUS_VBA_RE.search(_mask_code(normalized, brackets))
             if match:
