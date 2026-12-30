@@ -483,10 +483,13 @@ def test_material_create_anisotropic_and_dispersive() -> None:
         },
     )
     code = ex.history[0][1]
-    assert '  .SetDispersionModelEps "Debye 2nd Order"' in code
-    assert '  .EpsilonInfinity "4"' in code
-    assert '  .DispEps "2"' in code
-    assert '  .DispCoeff0Eps "10"' in code
+    assert '  .DispModelEps "Debye2nd"' in code
+    assert '  .EpsInfinity "4"' in code
+    assert '  .Sigma "0"' in code
+    assert '  .DispCoeff1Eps "6"' in code
+    assert '  .DispCoeff2Eps "4"' in code
+    assert '  .DispCoeff3Eps "1e-11"' in code
+    assert '  .DispCoeff4Eps "1e-11"' in code
     assert '  .TanDe "0.01"' in code
     _, ex = run(
         "material create",
@@ -495,7 +498,9 @@ def test_material_create_anisotropic_and_dispersive() -> None:
             "epsilon_inf": 4, "delta_epsilon": 2, "relaxation_time_ps": 10,
         },
     )
-    assert '  .SetDispersionModelEps "Debye 1st Order"' in ex.history[0][1]
+    assert '  .DispModelEps "Debye1st"' in ex.history[0][1]
+    assert '  .DispCoeff1Eps "6"' in ex.history[0][1]
+    assert '  .DispCoeff2Eps "1e-11"' in ex.history[0][1]
     assert ".TanDe" not in ex.history[0][1]
     with pytest.raises(ValidationError):
         run(
@@ -516,11 +521,11 @@ def test_material_create_anisotropic_and_dispersive() -> None:
         },
     )
     code = ex.history[0][1]
-    assert '  .SetDispersionModelEps "Lorentz"' in code
-    assert '  .LorentzEpsInf "4"' in code
-    assert '  .LorentzDispEps "2"' in code
-    assert '  .LorentzFreqEps "3.5"' in code
-    assert '  .LorentzGamma0Eps "0.2"' in code
+    assert '  .DispModelEps "Lorentz"' in code
+    assert '  .EpsInfinity "4"' in code
+    assert '  .DispCoeff1Eps "6"' in code
+    assert '  .DispCoeff2Eps "3500000000"' in code
+    assert '  .DispCoeff3Eps "200000000"' in code
 
     _, ex = run(
         "material create",
@@ -530,9 +535,10 @@ def test_material_create_anisotropic_and_dispersive() -> None:
         },
     )
     code = ex.history[0][1]
-    assert '  .SetDispersionModelEps "Drude"' in code
-    assert '  .DrudeFreqEps "10"' in code
-    assert '  .DrudeGammaEps "1"' in code
+    assert '  .DispModelEps "Drude"' in code
+    assert '  .EpsInfinity "1"' in code
+    assert '  .DispCoeff1Eps "10000000000"' in code
+    assert '  .DispCoeff2Eps "1000000000"' in code
 
     _, ex = run(
         "material create",
@@ -592,27 +598,7 @@ def test_material_create_anisotropic_and_dispersive() -> None:
     code = ex.history[0][1]
     assert '  .Epsilon "4"' in code
     assert '  .Sigma "0.01"' in code
-    assert '  .ReferenceTemperature "25"' in code
-    assert '  .TempCoeffEpsilon "-50"' in code
-    assert '  .TempCoeffConductivity "0.001"' in code
-
-    _, ex = run(
-        "material create",
-        {
-            **BASE,
-            "name": "cc",
-            "model": "cole_cole",
-            "epsilon_inf": 4,
-            "delta_epsilon": 2,
-            "relaxation_time_ps": 10,
-            "alpha": 0.3,
-        },
-    )
-    code = ex.history[0][1]
-    assert '  .SetDispersionModelEps "Cole Cole 1st Order"' in code
-    assert '  .Alpha "0.3"' in code
-    with pytest.raises(ValidationError):
-        run(
-            "material create",
-            {**BASE, "name": "cc", "model": "cole_cole", "epsilon_inf": 4},
-        )
+    assert '  .AddTemperatureDepEps "25", "4"' in code
+    assert '  .AddTemperatureDepEps "26", "3.9998"' in code
+    assert '  .AddTemperatureDepSigma "25", "0.01"' in code
+    assert '  .AddTemperatureDepSigma "26", "0.01001"' in code

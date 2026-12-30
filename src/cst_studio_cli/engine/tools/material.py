@@ -26,7 +26,6 @@ MaterialModel = Literal[
     "lorentz",
     "drude",
     "ferrite",
-    "cole_cole",
     "temp_dependent",
 ]
 MaterialCategory = Literal["metal", "dielectric", "substrate", "ferrite"]
@@ -61,9 +60,6 @@ _REQUIRED_BY_MODEL: dict[str, tuple[str, ...]] = {
     ),
     "drude": ("plasma_freq_ghz", "collision_freq_ghz"),
     "ferrite": ("saturation_magnetization_ka_m", "linewidth_oe"),
-    "cole_cole": (
-        "epsilon_inf", "delta_epsilon", "relaxation_time_ps", "alpha",
-    ),
     "temp_dependent": (),
 }
 
@@ -202,7 +198,6 @@ class MaterialCreateInput(ProjectInput):
     relaxation_time_ps: float | None = Field(default=None, gt=0, description="Relaxation time in ps.")
     order: int = Field(default=1, ge=1, le=2, description="Debye order (1 or 2).")
     debye_tan_d: float | None = Field(default=None, ge=0, description="Optional Debye loss tangent.")
-    alpha: float | None = Field(default=None, ge=0, le=1, description="Cole-Cole alpha.")
     resonant_freq_ghz: float | None = Field(default=None, gt=0, description="Lorentz resonant frequency.")
     damping_freq_ghz: float | None = Field(default=None, gt=0, description="Lorentz damping frequency.")
     plasma_freq_ghz: float | None = Field(default=None, gt=0, description="Drude plasma frequency.")
@@ -276,17 +271,28 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .build()
         )
     if model == "debye":
-        model_name = "Debye 1st Order" if args.order == 1 else "Debye 2nd Order"
         builder = (
             VBABuilder("Material")
             .call("Reset")
             .set("Name", args.name)
             .set("Type", "Normal")
-            .set("SetDispersionModelEps", model_name)
-            .set_value("EpsilonInfinity", args.epsilon_inf)
-            .set_value("DispEps", args.delta_epsilon)
-            .set_value("DispCoeff0Eps", args.relaxation_time_ps)
+            .set("DispModelEps", "Debye1st" if args.order == 1 else "Debye2nd")
+            .set_value("EpsInfinity", args.epsilon_inf)
+            .set_value("Sigma", args.conductivity)
         )
+        tau = f"{args.relaxation_time_ps * 1e-12:.12g}"
+        if args.order == 1:
+            # CST Debye 1st: Coeff1 = static permittivity, Coeff2 = relaxation
+            # time in seconds.
+            builder.set_value("DispCoeff1Eps", args.epsilon_inf + args.delta_epsilon)
+            builder.set_value("DispCoeff2Eps", tau)
+        else:
+            # Debye 2nd needs two static values and two relaxation times; the
+            # single-pole input is duplicated for the second pole.
+            builder.set_value("DispCoeff1Eps", args.epsilon_inf + args.delta_epsilon)
+            builder.set_value("DispCoeff2Eps", args.epsilon_inf)
+            builder.set_value("DispCoeff3Eps", tau)
+            builder.set_value("DispCoeff4Eps", tau)
         if args.debye_tan_d is not None:
             builder.set_value("TanDe", args.debye_tan_d)
         return builder.call("Create").build()
@@ -296,11 +302,12 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .call("Reset")
             .set("Name", args.name)
             .set("Type", "Normal")
-            .set("SetDispersionModelEps", "Lorentz")
-            .set_value("LorentzEpsInf", args.epsilon_inf)
-            .set_value("LorentzDispEps", args.delta_epsilon)
-            .set_value("LorentzFreqEps", args.resonant_freq_ghz)
-            .set_value("LorentzGamma0Eps", args.damping_freq_ghz)
+            .set("DispModelEps", "Lorentz")
+            .set_value("Sigma", args.conductivity)
+            .set_value("EpsInfinity", args.epsilon_inf)
+            .set_value("DispCoeff1Eps", args.epsilon_inf + args.delta_epsilon)
+            .set_value("DispCoeff2Eps", f"{args.resonant_freq_ghz * 1e9:.12g}")
+            .set_value("DispCoeff3Eps", f"{args.damping_freq_ghz * 1e9:.12g}")
             .call("Create")
             .build()
         )
@@ -310,9 +317,11 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .call("Reset")
             .set("Name", args.name)
             .set("Type", "Normal")
-            .set("SetDispersionModelEps", "Drude")
-            .set_value("DrudeFreqEps", args.plasma_freq_ghz)
-            .set_value("DrudeGammaEps", args.collision_freq_ghz)
+            .set("DispModelEps", "Drude")
+            .set_value("Sigma", args.conductivity)
+            .set_value("EpsInfinity", args.epsilon)
+            .set_value("DispCoeff1Eps", f"{args.plasma_freq_ghz * 1e9:.12g}")
+            .set_value("DispCoeff2Eps", f"{args.collision_freq_ghz * 1e9:.12g}")
             .call("Create")
             .build()
         )
@@ -345,33 +354,26 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .build()
         )
     if model == "temp_dependent":
-        return (
+        t0 = args.reference_temp_c
+        eps0 = args.epsilon
+        eps1 = eps0 * (1.0 + args.temp_coeff_epsilon_ppm_k * 1e-6)
+        sig0 = args.conductivity
+        sig1 = sig0 * (1.0 + args.temp_coeff_conductivity)
+        builder = (
             VBABuilder("Material")
             .call("Reset")
             .set("Name", args.name)
             .set("Type", "Normal")
-            .set_value("Epsilon", args.epsilon)
-            .set_value("Sigma", args.conductivity)
-            .set_value("ReferenceTemperature", args.reference_temp_c)
-            .set_value("TempCoeffEpsilon", args.temp_coeff_epsilon_ppm_k)
-            .set_value("TempCoeffConductivity", args.temp_coeff_conductivity)
-            .call("Create")
-            .build()
+            .set_value("Epsilon", eps0)
+            .set_value("Sigma", sig0)
         )
-    if model == "cole_cole":
-        return (
-            VBABuilder("Material")
-            .call("Reset")
-            .set("Name", args.name)
-            .set("Type", "Normal")
-            .set("SetDispersionModelEps", "Cole Cole 1st Order")
-            .set_value("EpsilonInfinity", args.epsilon_inf)
-            .set_value("DispEps", args.delta_epsilon)
-            .set_value("DispCoeff0Eps", args.relaxation_time_ps)
-            .set_value("Alpha", args.alpha)
-            .call("Create")
-            .build()
-        )
+        if args.temp_coeff_epsilon_ppm_k:
+            builder.set_raw("AddTemperatureDepEps", f'"{t0:.12g}", "{eps0:.12g}"')
+            builder.set_raw("AddTemperatureDepEps", f'"{t0 + 1:.12g}", "{eps1:.12g}"')
+        if args.temp_coeff_conductivity:
+            builder.set_raw("AddTemperatureDepSigma", f'"{t0:.12g}", "{sig0:.12g}"')
+            builder.set_raw("AddTemperatureDepSigma", f'"{t0 + 1:.12g}", "{sig1:.12g}"')
+        return builder.call("Create").build()
     return (
         VBABuilder("Material")
         .call("Reset")

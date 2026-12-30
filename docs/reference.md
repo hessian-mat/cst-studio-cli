@@ -999,7 +999,7 @@ Create a custom material: basic, lossy metal, anisotropic, or a dispersive model
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | New material name. |
-| `--model` | choice: basic, lossy_metal, anisotropic, debye, lorentz, drude, ferrite, cole_cole, temp_dependent | "basic" | Material model to create. |
+| `--model` | choice: basic, lossy_metal, anisotropic, debye, lorentz, drude, ferrite, temp_dependent | "basic" | Material model to create. |
 | `--epsilon` | float | 1.0 | Relative permittivity (basic). |
 | `--mu` | float | 1.0 | Relative permeability. |
 | `--tan-d-e` | float | 0.0 | Electric loss tangent. |
@@ -1023,7 +1023,6 @@ Create a custom material: basic, lossy metal, anisotropic, or a dispersive model
 | `--relaxation-time-ps` | float | - | Relaxation time in ps. |
 | `--order` | int | 1 | Debye order (1 or 2). |
 | `--debye-tan-d` | float | - | Optional Debye loss tangent. |
-| `--alpha` | float | - | Cole-Cole alpha. |
 | `--resonant-freq-ghz` | float | - | Lorentz resonant frequency. |
 | `--damping-freq-ghz` | float | - | Lorentz damping frequency. |
 | `--plasma-freq-ghz` | float | - | Drude plasma frequency. |
