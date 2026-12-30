@@ -70,6 +70,11 @@ def _plan_steps(steps: list[BatchStep]) -> list[tuple[ToolDef, ToolInput]]:
             raise ValueError(
                 f"{label}: unknown tool; run `cst-cli tool list` to list tools"
             ) from None
+        if tool_def.path == ("batch",):
+            raise ValueError(
+                f"{label}: batch cannot contain a batch step; "
+                "flatten the steps into a single batch file"
+            )
         step_args = dict(step.args)
         if issubclass(tool_def.input_model, ProjectInput) and not step_args.get("project_path"):
             fallback = default_project_path()

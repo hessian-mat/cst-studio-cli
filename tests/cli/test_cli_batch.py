@@ -136,6 +136,41 @@ def test_batch_rejects_unknown_tool_and_bad_step_shape(tmp_path: Path) -> None:
     assert "extra" in payload["error"]["message"]
 
 
+def test_batch_rejects_nested_batch_step(tmp_path: Path) -> None:
+    marker = tmp_path / "ran.txt"
+    inner = tmp_path / "inner.json"
+    inner.write_text(
+        json.dumps({"steps": [{"tool": "python", "args": {"code": "result = 1"}}]}),
+        encoding="utf-8",
+    )
+    outer = tmp_path / "outer.json"
+    outer.write_text(
+        json.dumps(
+            {
+                "steps": [
+                    {
+                        "tool": "python",
+                        "args": {
+                            "code": f"result = open({marker.as_posix()!r}, 'w').write('x')"
+                        },
+                    },
+                    {"tool": "batch", "args": {"file_path": str(inner)}},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    for extra in ([], ["--dry-run"]):
+        code, payload, err = run_json(["batch", "--file-path", str(outer), *extra])
+        assert code == 1
+        assert err == ""
+        assert payload["status"] == "error"
+        assert payload["error"]["type"] == "invalid_argument"
+        assert "step 2 (batch)" in payload["error"]["message"]
+        assert "batch cannot contain a batch step" in payload["error"]["message"]
+    assert not marker.exists()
+
+
 def test_batch_file_errors(tmp_path: Path) -> None:
     missing = tmp_path / "missing.json"
     code, payload, _ = run_json(["batch", "--file-path", str(missing)])
