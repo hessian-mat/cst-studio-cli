@@ -331,18 +331,21 @@ cst-cli ds sweep freq --project-path D:/work/filter.cst \
 cst-cli ds sweep param --project-path D:/work/filter.cst \
   --task PowerSweep1 --parameter input_power_dbm --points "[-20,-10,0,10]"
 
-# Run the task (or update all schematic results) and export a result tree item
+# Run the task (or update all schematic results) and export S-parameters to Touchstone
 cst-cli ds simulate --project-path D:/work/filter.cst --task SPara1
+cst-cli result list --project-path D:/work/filter.cst --module-type schematic
 cst-cli ds export-touchstone --project-path D:/work/filter.cst \
-  --result-path "1D Results\S-Parameters\S2,1" --output D:/work/exports/s21 --impedance 50
+  --result-path "Tasks\SPara1\S-Parameters" --output D:/work/exports/s2p --impedance 50
 ```
 
 `ds insert-block --relative-path true` stores `--input` untouched relative to the project;
 otherwise the file must exist and its absolute path is stored. `ds export-touchstone`
-writes one schematic result tree item through `schematic.TouchstoneExport`: `--output` is
-a file name without extension (CST appends it) and the command fails when CST refuses the
-export. Reading schematic results offline uses the `result` commands with
-`--module-type schematic` (`result runs`, `result get --run-id`).
+writes one schematic S/Y/Z-parameter result node through `schematic.TouchstoneExport`:
+`--result-path` is the S-Parameters folder node (for example `Tasks\SPara1\S-Parameters`
+on CST 2025, as listed by `result list --module-type schematic`) rather than a single
+`SP2,P1` curve, `--output` is a file name without extension (CST appends `.s2p`), and the
+command fails when CST refuses the export. Reading schematic results offline uses the
+`result` commands with `--module-type schematic` (`result runs`, `result get --run-id`).
 
 3D parameter sweeps are separate: `simulation sweep set` configures CST's native
 `ParameterSweep` object for one parameter, `simulation sweep start` launches it (refusing

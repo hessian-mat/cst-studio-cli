@@ -210,6 +210,17 @@ def show_parameters(
     }
 
 
+def _as_series(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    try:
+        return list(value)
+    except TypeError:
+        return [value]
+
+
 def get_1d(
     project_path: str,
     result_path: str,
@@ -230,9 +241,9 @@ def get_1d(
         raise RuntimeError(
             f"could not read result item {result_path!r}: {exc}"
         ) from exc
-    xdata = list(item.get_xdata() or [])
-    ydata = list(item.get_ydata() or [])
-    length = min(len(xdata), len(ydata))
+    xdata = _as_series(item.get_xdata())
+    ydata = _as_series(item.get_ydata())
+    length = min(len(xdata), len(ydata)) if xdata else len(ydata)
     xdata = serialize_value(xdata[:length])
     ydata = serialize_value(ydata[:length])
     payload: dict[str, Any] = {

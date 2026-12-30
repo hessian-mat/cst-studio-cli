@@ -430,6 +430,29 @@ def test_result_get_curve(monkeypatch, tmp_path: Path, project_file: str) -> Non
     assert result["result_path"] == "1D Results\\Schematic\\V1"
 
 
+def test_result_get_scalar_value(monkeypatch, project_file: str) -> None:
+    module = install_fake_results(monkeypatch)
+    original = module.get_result_item
+
+    def get_result_item(treepath, run_id=0, load_impedances=True):
+        if treepath == "1D Results\\Mode Frequencies\\Mode 1":
+            item = FakeItem(treepath, run_id=run_id, params={"L": 10.0})
+            item.get_xdata = lambda: []
+            item.get_ydata = lambda: 21.198555655958224
+            return item
+        return original(treepath, run_id, load_impedances)
+
+    module.get_result_item = get_result_item
+    result, _ = run_tool(
+        "result get",
+        {"result_path": "1D Results\\Mode Frequencies\\Mode 1", "run_id": 1},
+        project_path=project_file,
+    )
+    assert result["xdata"] == []
+    assert result["ydata"] == [21.198555655958224]
+    assert result["length"] == 1
+
+
 def test_result_get_field_table(monkeypatch, tmp_path: Path, project_file: str) -> None:
     install_fake_results(monkeypatch)
     executor = CsvWriterExecutor("x,y,val\n1,0,3.5\n2,0,4\n")
