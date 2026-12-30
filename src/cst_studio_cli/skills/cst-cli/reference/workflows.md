@@ -303,6 +303,53 @@ numeric `rows`; on a far-field monitor it returns `columns`, `theta_deg`, `phi_d
 `result get` and `result export` alike) is resolved against the project directory, the
 folder that contains the `.cst` file.
 
+## Design Studio (ds)
+
+`project create --project-type ds` creates a schematic project; the `ds` group adds
+blocks, wires nets, configures sweeps, runs the circuit and exports Touchstone. Every
+`ds` write runs an immediate schematic VBA macro (`schematic.execute_vba_code`); for
+anything the structured commands do not cover use `vba execute --target ds`.
+
+```shell
+cst-cli project create --project-path D:/work/filter.cst --project-type ds
+
+# Blocks: resistor/capacitor/inductor/diode/ground/external port
+cst-cli ds create resistor --project-path D:/work/filter.cst --name R1 --resistance 50
+cst-cli ds create capacitor --project-path D:/work/filter.cst --name C1 --capacitance 1.5
+cst-cli ds create port --project-path D:/work/filter.cst --name P1 --label in
+cst-cli ds connect --project-path D:/work/filter.cst \
+  --endpoints '[{"component_type":"BLOCK","name":"P1","port_index":0},{"component_type":"BLOCK","name":"R1","port_index":0}]' \
+  --net in
+
+# Import an S-parameter file as a Touchstone block, then wire it with ds connect
+cst-cli ds insert-block --project-path D:/work/filter.cst \
+  --name B1 --type touchstone --input D:/work/amp.s2p
+
+# Sweeps: S-parameter frequency sweep task and parameter sweep task
+cst-cli ds sweep freq --project-path D:/work/filter.cst \
+  --task SPara1 --f-min 0.1 --f-max 6 --samples 201
+cst-cli ds sweep param --project-path D:/work/filter.cst \
+  --task PowerSweep1 --parameter input_power_dbm --points "[-20,-10,0,10]"
+
+# Run the task (or update all schematic results) and export a result tree item
+cst-cli ds simulate --project-path D:/work/filter.cst --task SPara1
+cst-cli ds export-touchstone --project-path D:/work/filter.cst \
+  --result-path "1D Results\S-Parameters\S2,1" --output D:/work/exports/s21 --impedance 50
+```
+
+`ds insert-block --relative-path true` stores `--input` untouched relative to the project;
+otherwise the file must exist and its absolute path is stored. `ds export-touchstone`
+writes one schematic result tree item through `schematic.TouchstoneExport`: `--output` is
+a file name without extension (CST appends it) and the command fails when CST refuses the
+export. Reading schematic results offline uses the `result` commands with
+`--module-type schematic` (`result runs`, `result get --run-id`).
+
+3D parameter sweeps are separate: `simulation sweep set` configures CST's native
+`ParameterSweep` object for one parameter, `simulation sweep start` launches it (refusing
+a project that already has results unless `--clear-results true`), and each sample is
+stored as its own run id. `solver fd --sweep-type` / `solver multilayer --sweep-type`
+set the frequency sweep type of the 3D solvers.
+
 ## Batch pipeline
 
 A JSON batch runs several tools sequentially in one process and stops at the first failure.

@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 155 commands across 21 groups. Every command accepts the
+`cst-cli` exposes 169 commands across 22 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -20,6 +20,7 @@ geometry-create-brick`).
 | [`boundary`](#boundary) | 8 | Boundary conditions, background and symmetry settings. |
 | [`docs`](#docs) | 3 | Offline CST help and VBA reference. |
 | [`doctor`](#doctor) | 1 | Diagnose the CST installation and environment. |
+| [`ds`](#ds) | 12 | Design Studio schematic blocks, sweeps and export. |
 | [`env`](#env) | 6 | CST installation, libraries and Design Environment processes. |
 | [`geometry`](#geometry) | 43 | Geometry creation, booleans, transforms and entity edits. |
 | [`material`](#material) | 6 | Material library and material assignment. |
@@ -32,7 +33,7 @@ geometry-create-brick`).
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
 | [`result`](#result) | 5 | Result listing, reads and exports. |
 | [`session`](#session) | 3 | Attach to, detach from and inspect a CST session. |
-| [`simulation`](#simulation) | 6 | Start, stop, wait and inspect solver runs. |
+| [`simulation`](#simulation) | 8 | Manage solver runs and parameter sweeps. |
 | [`skills`](#skills) | 5 | Install and manage the cst-cli agent skill for AI agent harnesses. |
 | [`solver`](#solver) | 11 | Solver configuration. |
 | [`tool`](#tool) | 2 | Inspect the tool catalog. |
@@ -242,6 +243,183 @@ Diagnose the CST installation, Python runtime compatibility, local help, and mat
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--cst-root` | str | - | Optional CST install root to diagnose instead of discovery. |
+
+## ds
+
+Design Studio schematic blocks, sweeps and export.
+
+| Command | Description |
+| --- | --- |
+| `ds connect` | Connect component ports into one net. |
+| `ds create capacitor` | Add a capacitor block. |
+| `ds create diode` | Add a diode block, or import a SPICE model with --spice-netlist. |
+| `ds create ground` | Add a ground block. |
+| `ds create inductor` | Add an inductor block. |
+| `ds create port` | Add an external port block. |
+| `ds create resistor` | Add a resistor block. |
+| `ds export-touchstone` | Export a schematic result tree item to Touchstone. |
+| `ds insert-block` | Insert a Touchstone or model block. |
+| `ds simulate` | Simulate a circuit task, or update all schematic results. |
+| `ds sweep freq` | Configure an S-parameter frequency sweep task. |
+| `ds sweep param` | Configure a parameter sweep task. |
+
+### ds connect
+
+Connect component ports into one net.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--endpoints` | JSON array | required | Endpoints to connect. |
+| `--net` | str | "" | Net name. |
+| `--new-subnet` | bool | false | Create a new subnet. |
+
+### ds create capacitor
+
+Add a capacitor block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | required | Block name. |
+| `--capacitance` | number or expression | required | Capacitance. |
+| `--unit` | str | "pF" | Capacitance unit. |
+
+### ds create diode
+
+Add a diode block, or import a SPICE model with --spice-netlist.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | "D1" | Diode name. |
+| `--spice-netlist` | str | - | SPICE netlist to import. |
+| `--subcircuit-name` | str | "" | Subcircuit name. |
+| `--dialect` | str | "Combined" | SPICE dialect. |
+| `--model-type-index` | int | - | Model Type index. |
+
+### ds create ground
+
+Add a ground block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | "GND1" | Ground name. |
+
+### ds create inductor
+
+Add an inductor block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | required | Block name. |
+| `--inductance` | number or expression | required | Inductance. |
+| `--unit` | str | "nH" | Inductance unit. |
+
+### ds create port
+
+Add an external port block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | required | Port name. |
+| `--label` | str | - | Port label. |
+| `--rotation` | float | 0 | Rotation in degrees. |
+| `--number-of-ports` | int | - | Number of ports. |
+| `--differential` | bool | - | Differential flag. |
+| `--common-reference` | bool | - | Common-reference flag. |
+
+### ds create resistor
+
+Add a resistor block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | required | Block name. |
+| `--resistance` | number or expression | required | Resistance. |
+| `--unit` | str | "Ohm" | Resistance unit. |
+
+### ds export-touchstone
+
+Export a schematic result tree item to Touchstone.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--result-path` | str | required | Schematic result tree path. |
+| `--output` | str | required | Output file name without extension. |
+| `--impedance` | float | 50.0 | Reference impedance in ohms. |
+
+### ds insert-block
+
+Insert a Touchstone or model block.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--x` | int | 50000 | Schematic X position. |
+| `--y` | int | 50000 | Schematic Y position. |
+| `--name` | str | required | Block name. |
+| `--input` | str | required | File to insert. |
+| `--type` | choice: touchstone, mws, mws_file, simulation_project_reference | "touchstone" | Block type. |
+| `--relative-path` | bool | false | Store a project-relative path. |
+| `--cache-files` | bool | - | Cache the file in the project. |
+| `--simulation-task` | str | - | Simulation task name. |
+
+### ds simulate
+
+Simulate a circuit task, or update all schematic results.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--task` | str | - | Task to run (omit to update all results). |
+
+### ds sweep freq
+
+Configure an S-parameter frequency sweep task.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--task` | str | "SPara1" | Task name. |
+| `--f-min` | float | 0.0 | Minimum frequency. |
+| `--f-max` | float | 10.0 | Maximum frequency. |
+| `--samples` | int | 101 | Frequency samples. |
+| `--unit` | str | "GHz" | Frequency unit. |
+| `--circuit-simulator` | str | "cst" | Circuit simulator. |
+| `--broadband-sweep` | bool | false | Broadband sweep flag. |
+| `--update-existing` | bool | true | Update an existing task. |
+
+### ds sweep param
+
+Configure a parameter sweep task.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--task` | str | "PowerSweep1" | Task name. |
+| `--parameter` | str | "input_power_dbm" | Parameter name. |
+| `--points` | JSON array | `[-20, -10, 0, 10]` | Parameter values. |
+| `--sequence` | str | "Power" | Sequence name. |
+| `--simulation-type` | str | "" | Simulation type. |
+| `--start` | bool | false | Start the sweep. |
 
 ## env
 
@@ -1876,7 +2054,7 @@ Inspect processes, locks, open projects, and connection state for the active ses
 
 ## simulation
 
-Start, stop, wait and inspect solver runs.
+Manage solver runs and parameter sweeps.
 
 | Command | Description |
 | --- | --- |
@@ -1885,6 +2063,8 @@ Start, stop, wait and inspect solver runs.
 | `simulation start` | Start the CST solver asynchronously for the verified working project. |
 | `simulation status` | Check the running status of the CST solver for the project. |
 | `simulation stop` | Stop the currently running CST solver. |
+| `simulation sweep set` | Configure a parameter sweep. |
+| `simulation sweep start` | Start the configured parameter sweep. |
 | `simulation wait` | Poll simulation status until the solver finishes or the timeout expires. |
 
 ### simulation pause
@@ -1927,6 +2107,30 @@ Stop the currently running CST solver.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
+
+### simulation sweep set
+
+Configure a parameter sweep.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--name` | str | required | Parameter name. |
+| `--start` | float | required | Start value. |
+| `--stop` | float | required | Stop value. |
+| `--steps` | int | required | Number of samples. |
+| `--simulation-type` | choice: transient, frequency-domain, eigenmode | - | Simulation type (default: active solver). |
+| `--clear-existing` | bool | true | Replace existing sweep sequences. |
+
+### simulation sweep start
+
+Start the configured parameter sweep.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--timeout-seconds` | float | 10.0 | Start timeout in seconds. |
+| `--clear-results` | bool | false | Delete existing results before starting. |
 
 ### simulation wait
 
@@ -2192,7 +2396,7 @@ Raw VBA passthrough and VBA object reference.
 | Command | Description |
 | --- | --- |
 | `vba add-history` | Add a raw VBA command to the history of the active project |
-| `vba execute` | Execute VBA code in the active 3D project. |
+| `vba execute` | Execute VBA code in the 3D modeler or a Design Studio schematic. |
 | `vba objects` | List available CST VBA objects, optionally filtered by category. |
 
 ### vba add-history
@@ -2208,13 +2412,15 @@ Add a raw VBA command to the history of the active project
 
 ### vba execute
 
-Execute VBA code in the active 3D project.
+Execute VBA code in the 3D modeler or a Design Studio schematic.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--code` | str | required | VBA code to execute (Sub Main wrapper optional). |
 | `--validate` | bool | true | Block dangerous VBA patterns before executing. |
+| `--target` | choice: mws, ds | "mws" | Target editor: mws (3D modeler) or ds (schematic). |
+| `--title` | str | - | Optional title reported in the Design Studio message window before the code runs. |
 
 ### vba objects
 

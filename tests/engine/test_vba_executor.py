@@ -189,7 +189,6 @@ def test_execute_falls_back_to_schematic_then_modeler() -> None:
     res = VbaExecutor(p).execute("x = 1")
     assert res.entrypoint == "schematic.execute_vba_code"
     assert p.schematic.codes == [("Sub Main()\nx = 1\nEnd Sub\n", 30.0)]
-
     class ModelerOnly:
         def __init__(self) -> None:
             self.modeler = Modeler()
@@ -323,3 +322,33 @@ def test_query_propagates_timeout_from_executor() -> None:
     with pytest.raises(VbaExecutionError) as caught:
         VbaExecutor(P()).query('Debug.Print "x"')
     assert caught.value.timed_out is True
+
+
+def test_ds_target_only_uses_schematic_even_with_model3d() -> None:
+    project = Project()
+    exe = VbaExecutor(project, target="ds")
+    result = exe.execute("x = 1")
+    assert result.entrypoint == "schematic.execute_vba_code"
+    assert project.model3d.codes == []
+    assert project.modeler.calls == []
+    assert project.schematic.codes == [("Sub Main()\nx = 1\nEnd Sub\n", 30.0)]
+
+
+def test_ds_target_requires_schematic_and_refuses_history() -> None:
+    class Model3dOnly:
+        def __init__(self) -> None:
+            self.model3d = Model3d()
+
+    with pytest.raises(VbaExecutionError, match="target 'ds'"):
+        VbaExecutor(Model3dOnly(), target="ds").execute("x = 1")
+
+    project = Project()
+    exe = VbaExecutor(project, target="ds")
+    with pytest.raises(VbaExecutionError, match="no VBA history"):
+        exe.add_history("x = 1")
+    assert project.modeler.calls == []
+
+
+def test_invalid_executor_target_is_rejected() -> None:
+    with pytest.raises(ValueError, match="target"):
+        VbaExecutor(Project(), target="study")

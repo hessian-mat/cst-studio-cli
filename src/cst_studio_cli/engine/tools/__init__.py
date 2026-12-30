@@ -22,6 +22,7 @@ from . import batch  # noqa: E402,F401
 from . import boundary  # noqa: E402,F401
 from . import docs  # noqa: E402,F401
 from . import doctor  # noqa: E402,F401
+from . import ds  # noqa: E402,F401
 from . import env  # noqa: E402,F401
 from . import geometry  # noqa: E402,F401
 from . import material  # noqa: E402,F401
@@ -36,6 +37,7 @@ from . import result  # noqa: E402,F401
 from . import session  # noqa: E402,F401
 from . import simulation  # noqa: E402,F401
 from . import solver  # noqa: E402,F401
+from . import sweep  # noqa: E402,F401
 from . import vba  # noqa: E402,F401
 
 __all__ = [
@@ -57,6 +59,7 @@ __all__ = [
     "boundary",
     "docs",
     "doctor",
+    "ds",
     "env",
     "geometry",
     "get_tool",
@@ -72,6 +75,7 @@ __all__ = [
     "session",
     "simulation",
     "solver",
+    "sweep",
     "vba",
     "tool",
 ]

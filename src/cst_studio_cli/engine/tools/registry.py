@@ -135,12 +135,12 @@ class ToolContext:
             self.project = cst_core.attach_project(path, self.environment)
         return self.project
 
-    def require_executor(self) -> Any:
+    def require_executor(self, target: str = "mws") -> Any:
         if self.executor is None:
             project = self.require_project()
             from ..vba import VbaExecutor
 
-            self.executor = VbaExecutor(project)
+            self.executor = VbaExecutor(project, target=target)
         return self.executor
 
 

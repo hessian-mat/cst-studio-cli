@@ -7,8 +7,8 @@ def test_tool_list_and_describe_meta() -> None:
     code, payload, _ = run_json(["tool", "list"])
     assert code == 0
     data = payload["data"]
-    assert data["count"] == 148
-    assert len(data["tools"]) == 148
+    assert data["count"] == 162
+    assert len(data["tools"]) == 162
     brick = next(item for item in data["tools"] if item["name"] == "geometry-create-brick")
     assert brick["command"] == "geometry create brick"
     assert brick["description"].startswith("Create a rectangular brick")

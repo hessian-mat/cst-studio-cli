@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import Field, field_validator
 
 from ..core import helpdocs
+from ..vba import vba_string_literal
 from .helper import execute_now, show_vba
 from .registry import ProjectInput, ToolContext, ToolInput, tool
 
@@ -63,6 +64,14 @@ class VbaExecuteInput(ProjectInput):
     validate: bool = Field(
         default=True,
         description="Block dangerous VBA patterns before executing.",
+    )
+    target: Literal["mws", "ds"] = Field(
+        default="mws",
+        description="Target editor: mws (3D modeler) or ds (schematic).",
+    )
+    title: str | None = Field(
+        default=None,
+        description="Optional title reported in the Design Studio message window before the code runs.",
     )
 
 
@@ -125,10 +134,24 @@ class VbaObjectsInput(ToolInput):
 
 @tool(
     path=("vba", "execute"),
-    description="Execute VBA code in the active 3D project.",
+    description=(
+        "Execute VBA code in the 3D modeler or a Design Studio schematic."
+    ),
 )
 def vba_execute(args: VbaExecuteInput, ctx: ToolContext) -> dict[str, Any]:
-    result = execute_now(ctx, args.project_path, args.code, validate=args.validate)
+    code = args.code
+    if args.title:
+        code = (
+            f"ReportInformationToWindow({vba_string_literal(args.title, 'title')})\n"
+            f"{code}"
+        )
+    result = execute_now(
+        ctx,
+        args.project_path,
+        code,
+        validate=args.validate,
+        target=args.target,
+    )
     result["executed"] = True
     return result
 

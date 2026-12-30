@@ -47,9 +47,10 @@ def execute_now(
     code: str,
     *,
     validate: bool = True,
+    target: str = "mws",
 ) -> dict[str, Any]:
     show_vba(ctx, code, label="execute")
-    result = ctx.require_executor().execute_now(code, validate=validate)
+    result = ctx.require_executor(target=target).execute_now(code, validate=validate)
     return {"project_path": project_path, "entrypoint": result.entrypoint}
 
 

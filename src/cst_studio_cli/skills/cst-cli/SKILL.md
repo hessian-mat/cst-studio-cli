@@ -36,7 +36,7 @@ Check `status == "success"` before using `data`. A failed command exits 1.
 
 ## Discover commands
 
-`cst-cli` exposes 155 commands across 21 groups. The CLI describes itself; do
+`cst-cli` exposes 169 commands across 22 groups. The CLI describes itself; do
 not invent flags:
 
 ```bash
@@ -75,7 +75,8 @@ cst-cli result list --project-path D:/work/patch.cst
 Group overview: `project` (lifecycle, units, frequency, settings), `geometry`
 (primitives, booleans, transforms, import/export, curves), `material`,
 `parameter`, `pick`, `port`,
-`boundary`, `mesh`, `solver`, `monitor`, `simulation`, `result`, `session`, `env`,
+`boundary`, `mesh`, `solver`, `monitor`, `simulation` (runs and parameter sweeps),
+`ds` (Design Studio schematics), `result`, `session`, `env`,
 `docs`, `vba`, `python`, `batch`, `doctor`, `tool`, `skills`.
 
 Dimensions accept numbers or CST parameter expressions such as `"2*L"`; set

@@ -20,6 +20,10 @@ _EXECUTOR_CANDIDATES: tuple[tuple[str, str, str], ...] = (
     ("schematic.execute_vba_code", "schematic", "execute_vba_code"),
     ("modeler._execute_vba_code", "modeler", "_execute_vba_code"),
 )
+#: Design Studio schematics only expose schematic.execute_vba_code.
+_SCHEMATIC_EXECUTOR_CANDIDATES: tuple[tuple[str, str, str], ...] = (
+    ("schematic.execute_vba_code", "schematic", "execute_vba_code"),
+)
 
 _HISTORY_CANDIDATES: tuple[tuple[str, str], ...] = (
     ("modeler.add_to_history", "modeler"),
@@ -121,15 +125,22 @@ class VbaExecutor:
         work_dir: str | Path | None = None,
         label_prefix: str = "cst_cli",
         default_timeout: float = _DEFAULT_TIMEOUT,
+        target: str = "mws",
     ) -> None:
         if not isinstance(label_prefix, str) or not label_prefix.strip():
             raise VbaValidationError("label_prefix must be a non-empty string")
         if default_timeout < 0:
             raise ValueError("default_timeout must be non-negative")
+        if target not in ("mws", "ds"):
+            raise ValueError("target must be 'mws' or 'ds'")
         self._project = project
         self._work_dir = Path(work_dir) if work_dir is not None else None
         self._label_prefix = label_prefix
         self._default_timeout = float(default_timeout)
+        self._target = target
+        self._executor_candidates = (
+            _SCHEMATIC_EXECUTOR_CANDIDATES if target == "ds" else _EXECUTOR_CANDIDATES
+        )
         self._history_seq = 0
 
     def add_history(
@@ -140,6 +151,10 @@ class VbaExecutor:
         timeout: float | None = None,
         validate: bool = True,
     ) -> ExecutionResult:
+        if self._target == "ds":
+            raise VbaExecutionError(
+                "Design Studio schematics have no VBA history; execute the code immediately instead"
+            )
         code = _combine_code(vba)
         bare = strip_sub_main(code).strip("\n")
         if not bare.strip():
@@ -281,7 +296,7 @@ class VbaExecutor:
         wrapped = wrap_sub_main(code) if wrap else code
         entrypoint: str | None = None
         executor: Callable[..., Any] | None = None
-        for candidate_name, attribute, method in _EXECUTOR_CANDIDATES:
+        for candidate_name, attribute, method in self._executor_candidates:
             target = getattr(self._project, attribute, None)
             candidate = getattr(target, method, None)
             if callable(candidate):
@@ -290,7 +305,7 @@ class VbaExecutor:
                 break
         if executor is None or entrypoint is None:
             raise VbaExecutionError(
-                "active CST project exposes no immediate VBA executor",
+                f"active CST project exposes no immediate VBA executor for target {self._target!r}",
                 code=code,
             )
         try:
