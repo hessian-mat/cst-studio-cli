@@ -276,3 +276,52 @@ def test_face_spec_coordinate_resolution() -> None:
             {**BASE, "name": "joined", "faces": ["component1:box@0.5,0.5,1"]},
             ["id\t-1"],
         )
+
+
+def test_geometry_thicken_sheet_auto_validation() -> None:
+    rows = solid_rows(
+        "component1:sheet1", volume=16.0, material="PEC", bbox=(0, 4, 20, 24, -0.5, 0.5)
+    )
+    result, ex = run(
+        "geometry thicken-sheet",
+        {**BASE, "solid": "component1:sheet1", "thickness": 1},
+        rows,
+    )
+    assert result["steps"][0]["history_name"] == "Thicken sheet:component1:sheet1"
+    assert len(ex.queries) == 1
+
+
+def test_geometry_chamfer_face_coordinate_resolution() -> None:
+    rows = ["id\t3"] + solid_rows(
+        "component1:b2", volume=500.0, material="PEC", bbox=(0, 10, 20, 30, 0, 5)
+    )
+    result, ex = run(
+        "geometry chamfer",
+        {
+            **BASE,
+            "solid": "component1:b2",
+            "depth": 1,
+            "face": "component1:b2@0,25,2.5",
+            "edges": ["component1:b2@0,20,2.5"],
+        },
+        rows,
+    )
+    assert [step["history_name"] for step in result["steps"]] == [
+        "Pick:chamfer edges",
+        "Chamfer:component1:b2",
+        "Clear picks",
+    ]
+    assert 'Pick.GetFaceIdFromPoint("component1:b2", 0, 25, 2.5)' in ex.queries[0]
+    assert ex.history[1][1] == 'Solid.ChamferEdge "1", "45", False, 3'
+    assert len(ex.queries) == 2
+
+    rows = solid_rows(
+        "component1:b1", volume=500.0, material="PEC", bbox=(0, 10, 0, 10, 0, 5)
+    )
+    result, ex = run(
+        "geometry fillet",
+        {**BASE, "solid": "component1:b1", "radius": 1, "edges": ["component1:b1@0,0,2.5"]},
+        rows,
+    )
+    assert result["steps"][1]["history_name"] == "Fillet:component1:b1"
+    assert len(ex.queries) == 1

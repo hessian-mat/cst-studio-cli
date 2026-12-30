@@ -66,6 +66,20 @@ cst-cli geometry create cylinder --project-path D:/work/patch.cst --name via \
   --axis z --outer-radius 0.5 --range-min 0 --range-max 1.6
 cst-cli geometry create component --project-path D:/work/patch.cst --name feed
 
+# 2D curve items on the active working plane (XY at z = 0 by default)
+cst-cli geometry create line --project-path D:/work/patch.cst --name l1 --x1 0 --y1 0 --x2 10 --y2 0
+cst-cli geometry create circle --project-path D:/work/patch.cst --name c1 --radius 2 --center-y 5
+cst-cli geometry create edge-curve --project-path D:/work/patch.cst --name ec1 \
+  --edges "component1:patch@0,0,0"
+cst-cli geometry project --project-path D:/work/patch.cst --curves "Curves:l1" \
+  --target-solid component1:box
+cst-cli geometry thicken-sheet --project-path D:/work/patch.cst \
+  --solid component1:sheet1 --thickness 1 --side centered
+cst-cli geometry fillet --project-path D:/work/patch.cst --solid component1:box \
+  --radius 1 --edges "component1:box@0,0,0"
+cst-cli geometry chamfer --project-path D:/work/patch.cst --solid component1:box \
+  --depth 0.5 --angle-deg 45 --face component1:box:1 --edges "component1:box@0,0,0"
+
 # Picked-face extrude and rotate (the Pick commands are embedded in the history step;
 # a face spec is 'component:solid:face_id' or 'component:solid@x,y,z' resolved at run time)
 cst-cli geometry create extrude --project-path D:/work/patch.cst --name post \

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .registry import (
     Dimension,
+    EdgeSpec,
     EntityRef,
     FaceSpec,
     Name,
@@ -39,6 +40,7 @@ from . import vba  # noqa: E402,F401
 
 __all__ = [
     "Dimension",
+    "EdgeSpec",
     "EntityRef",
     "FaceSpec",
     "Name",

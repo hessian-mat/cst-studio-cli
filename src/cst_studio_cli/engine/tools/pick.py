@@ -135,6 +135,47 @@ def parse_point_spec(spec: str) -> tuple[str, str, tuple[str, str, str]]:
     return component, solid, (values[0], values[1], values[2])
 
 
+def parse_edge_spec(
+    spec: str,
+) -> tuple[str, str, tuple[str, str, str] | None, tuple[int, int] | None]:
+    if "@" in spec:
+        component, solid, coords = parse_point_spec(spec)
+        return component, solid, coords, None
+    parts = spec.split(":")
+    if len(parts) != 4:
+        raise VbaValidationError(
+            "edge spec must be 'component:solid@x,y,z' or "
+            f"'component:solid:edge_id:vertex_id', got {spec!r}"
+        )
+    component, solid, edge_text, vertex_text = parts
+    validate_name(component, "component")
+    validate_name(solid, "solid")
+    edge_id = vba_int(edge_text, "edge_id")
+    vertex_id = vba_int(vertex_text, "vertex_id")
+    if edge_id < 0 or vertex_id < 0:
+        raise VbaValidationError(f"edge_id and vertex_id must be non-negative, got {spec!r}")
+    return component, solid, None, (edge_id, vertex_id)
+
+
+def pick_edge_specs_code(specs: list[str]) -> str:
+    lines = ["Pick.ClearAllPicks"]
+    for spec in specs:
+        component, solid, coords, ids = parse_edge_spec(spec)
+        ref = f"{component}:{solid}"
+        if coords is not None:
+            lines.append(
+                f"Pick.PickEdgeFromPoint {solid_literal(ref)}, {point_args(*coords)}"
+            )
+        else:
+            assert ids is not None
+            edge_id, vertex_id = ids
+            lines.append(
+                f"Pick.PickEdgeFromId {solid_literal(ref)}, "
+                f'"{edge_id}", "{vertex_id}"'
+            )
+    return "\n".join(lines)
+
+
 def pick_face_line(component: str, solid: str, face_id: str = "1") -> str:
     ref = f"{component}:{solid}"
     return (
@@ -424,9 +465,11 @@ __all__ = [
     "PickClearInput",
     "PickListInput",
     "PickResolveInput",
+    "parse_edge_spec",
     "parse_point_spec",
     "pick_add",
     "pick_clear",
+    "pick_edge_specs_code",
     "pick_edges_code",
     "pick_face_line",
     "pick_faces_code",

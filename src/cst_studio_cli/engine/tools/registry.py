@@ -89,6 +89,17 @@ PointSpec = Annotated[
     str,
     StringConstraints(pattern=_ELEMENT_REF_PATTERN + _POINT_SUFFIX_PATTERN + r"$"),
 ]
+EdgeSpec = Annotated[
+    str,
+    StringConstraints(
+        pattern=(
+            _ELEMENT_REF_PATTERN
+            + r"(?::[0-9]+:[0-9]+|"
+            + _POINT_SUFFIX_PATTERN
+            + r")$"
+        )
+    ),
+]
 
 
 class ToolInput(BaseModel):
@@ -214,6 +225,7 @@ __all__ = [
     "Dimension",
     "DryRunPlanner",
     "EntityRef",
+    "EdgeSpec",
     "FaceSpec",
     "Name",
     "PointSpec",

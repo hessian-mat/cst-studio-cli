@@ -6,9 +6,10 @@ from . import (
     edit,  # noqa: F401
     lofts,  # noqa: F401
     primitives,  # noqa: F401
+    solids,  # noqa: F401
     transfer,  # noqa: F401
     transforms,  # noqa: F401
     validation,  # noqa: F401
 )
 
-__all__ = ["booleans", "curves", "edit", "lofts", "primitives", "transforms", "transfer", "validation"]
+__all__ = ["booleans", "curves", "edit", "lofts", "primitives", "solids", "transforms", "transfer", "validation"]

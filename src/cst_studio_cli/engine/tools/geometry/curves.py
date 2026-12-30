@@ -11,18 +11,20 @@ from ...vba import (
     validate_name,
     vba_escape,
 )
-from ..helper import add_history
+from ..helper import add_history, add_history_batch
 from .validation import add_validated_geometry
 from ..registry import (
     Dimension,
+    EdgeSpec,
     EntityRef,
     FaceSpec,
     Name,
+    PositiveDimension,
     ProjectInput,
     ToolContext,
     tool,
 )
-from ..pick import pick_faces_code
+from ..pick import CLEAR_PICKS_STEP, pick_edge_specs_code, pick_faces_code
 from .common import ShapeInput, dimension_combine, resolve_face_specs
 
 _OFFSET_KEYS = {"x": "x_offset", "y": "y_offset", "z": "z_offset"}
@@ -383,7 +385,7 @@ class ExtrudeInput(ShapeInput):
         ),
     )
     height: Dimension | None = Field(
-        default=None, description="Extrusion height (required; parameter expressions allowed)."
+        default=None, description="Extrusion height."
     )
     axis: Literal["x", "y", "z"] = Field(default="z", description="Extrusion axis (profile plane normal).")
     x_offset: Dimension = Field(default=0, description="Base-plane position on X (only for axis='x').")
@@ -729,7 +731,291 @@ def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
     )
 
 
+class LineInput(ProjectInput):
+    name: Name = Field(description="Line curve name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    x1: Dimension = Field(description="Start point X on the working plane.")
+    y1: Dimension = Field(description="Start point Y on the working plane.")
+    x2: Dimension = Field(description="End point X on the working plane.")
+    y2: Dimension = Field(description="End point Y on the working plane.")
+
+
+def line_block(
+    name: str, curve: str, x1: Any, y1: Any, x2: Any, y2: Any
+) -> str:
+    return (
+        VBABuilder("Line")
+        .call("Reset")
+        .set("Name", name)
+        .set("Curve", curve)
+        .set_value("X1", x1)
+        .set_value("Y1", y1)
+        .set_value("X2", x2)
+        .set_value("Y2", y2)
+        .call("Create")
+        .build()
+    )
+
+
+@tool(
+    path=("geometry", "create", "line"),
+    description="Create a 2D line curve item on the active working plane.",
+)
+def create_line(args: LineInput, ctx: ToolContext) -> dict[str, Any]:
+    code = line_block(
+        args.name, args.curve_container, args.x1, args.y1, args.x2, args.y2
+    )
+    return add_history(ctx, args.project_path, f"Define Line:{args.name}", code)
+
+
+class CircleInput(ProjectInput):
+    name: Name = Field(description="Circle curve name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    radius: PositiveDimension = Field(description="Circle radius on the working plane.")
+    center_x: Dimension = Field(default=0, description="Center X on the working plane.")
+    center_y: Dimension = Field(default=0, description="Center Y on the working plane.")
+    segments: int = Field(default=0, description="Segments (0 = smooth, or >= 3).")
+
+    @model_validator(mode="after")
+    def _check_segments(self) -> "CircleInput":
+        if self.segments != 0 and self.segments < 3:
+            raise ValueError("segments must be 0 or at least 3")
+        return self
+
+
+def circle_block(
+    name: str,
+    curve: str,
+    radius: Any,
+    center_x: Any,
+    center_y: Any,
+    segments: int,
+) -> str:
+    return (
+        VBABuilder("Circle")
+        .call("Reset")
+        .set("Name", name)
+        .set("Curve", curve)
+        .set_value("Radius", radius)
+        .set_value("Xcenter", center_x)
+        .set_value("Ycenter", center_y)
+        .set_value("Segments", segments)
+        .call("Create")
+        .build()
+    )
+
+
+@tool(
+    path=("geometry", "create", "circle"),
+    description="Create a 2D circle curve item on the active working plane.",
+)
+def create_circle(args: CircleInput, ctx: ToolContext) -> dict[str, Any]:
+    code = circle_block(
+        args.name,
+        args.curve_container,
+        args.radius,
+        args.center_x,
+        args.center_y,
+        args.segments,
+    )
+    return add_history(ctx, args.project_path, f"Define Circle:{args.name}", code)
+
+
+class EllipseInput(ProjectInput):
+    name: Name = Field(description="Ellipse curve name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    x_radius: PositiveDimension = Field(description="Radius in the X direction.")
+    y_radius: PositiveDimension = Field(description="Radius in the Y direction.")
+    center_x: Dimension = Field(default=0, description="Center X on the working plane.")
+    center_y: Dimension = Field(default=0, description="Center Y on the working plane.")
+    segments: int = Field(default=0, description="Segments (0 = smooth, or >= 3).")
+
+    @model_validator(mode="after")
+    def _check_segments(self) -> "EllipseInput":
+        if self.segments != 0 and self.segments < 3:
+            raise ValueError("segments must be 0 or at least 3")
+        return self
+
+
+@tool(
+    path=("geometry", "create", "ellipse"),
+    description="Create a 2D ellipse curve item on the active working plane.",
+)
+def create_ellipse(args: EllipseInput, ctx: ToolContext) -> dict[str, Any]:
+    code = (
+        VBABuilder("Ellipse")
+        .call("Reset")
+        .set("Name", args.name)
+        .set("Curve", args.curve_container)
+        .set_value("XRadius", args.x_radius)
+        .set_value("YRadius", args.y_radius)
+        .set_value("Xcenter", args.center_x)
+        .set_value("Ycenter", args.center_y)
+        .set_value("Segments", args.segments)
+        .call("Create")
+        .build()
+    )
+    return add_history(ctx, args.project_path, f"Define Ellipse:{args.name}", code)
+
+
+class ArcInput(ProjectInput):
+    name: Name = Field(description="Arc curve name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    center_x: Dimension = Field(default=0, description="Center X on the working plane.")
+    center_y: Dimension = Field(default=0, description="Center Y on the working plane.")
+    x1: Dimension = Field(description="Start point X on the working plane.")
+    y1: Dimension = Field(description="Start point Y on the working plane.")
+    x2: Dimension = Field(description="End point X on the working plane.")
+    y2: Dimension = Field(description="End point Y on the working plane.")
+    orientation: Literal["clockwise", "counterclockwise"] = Field(
+        default="counterclockwise", description="Arc direction from start to end point."
+    )
+
+
+@tool(
+    path=("geometry", "create", "arc"),
+    description="Create a 2D arc curve item on the active working plane.",
+)
+def create_arc(args: ArcInput, ctx: ToolContext) -> dict[str, Any]:
+    code = (
+        VBABuilder("Arc")
+        .call("Reset")
+        .set("Name", args.name)
+        .set("Curve", args.curve_container)
+        .set(
+            "Orientation",
+            "Clockwise" if args.orientation == "clockwise" else "CounterClockwise",
+        )
+        .set_value("Xcenter", args.center_x)
+        .set_value("Ycenter", args.center_y)
+        .set_value("X1", args.x1)
+        .set_value("Y1", args.y1)
+        .set_value("X2", args.x2)
+        .set_value("Y2", args.y2)
+        .call("Create")
+        .build()
+    )
+    return add_history(ctx, args.project_path, f"Define Arc:{args.name}", code)
+
+
+class SplineInput(ProjectInput):
+    name: Name = Field(description="Spline curve name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    points: list[tuple[Dimension, Dimension]] = Field(
+        min_length=2,
+        description="Spline points as [x, y] pairs on the working plane.",
+    )
+
+
+@tool(
+    path=("geometry", "create", "spline"),
+    description="Create a 2D spline curve item through points on the active working plane.",
+)
+def create_spline(args: SplineInput, ctx: ToolContext) -> dict[str, Any]:
+    builder = (
+        VBABuilder("Spline")
+        .call("Reset")
+        .set("Name", args.name)
+        .set("Curve", args.curve_container)
+    )
+    builder.set_double("Point", *args.points[0])
+    for point in args.points[1:]:
+        builder.set_double("LineTo", *point)
+    code = builder.call("Create").build()
+    return add_history(ctx, args.project_path, f"Define Spline:{args.name}", code)
+
+
+class EdgeCurveInput(ProjectInput):
+    name: Name = Field(description="Curve item name.")
+    curve_container: Name = Field(default="Curves", description="Curve container name.")
+    edges: list[EdgeSpec] = Field(
+        min_length=1,
+        description=(
+            "Edges to copy into the curve item: 'component:solid@x,y,z' or "
+            "'component:solid:edge_id:vertex_id'."
+        ),
+    )
+
+
+@tool(
+    path=("geometry", "create", "edge-curve"),
+    description="Create a curve item from picked edges of solids.",
+)
+def create_edge_curve(args: EdgeCurveInput, ctx: ToolContext) -> dict[str, Any]:
+    code = (
+        VBABuilder("EdgeCurve")
+        .call("Reset")
+        .set("Name", args.name)
+        .set("Curve", args.curve_container)
+        .call("Create")
+        .build()
+    )
+    steps = [
+        ("Pick:edge curve edges", pick_edge_specs_code(args.edges)),
+        (f"Define EdgeCurve:{args.name}", code),
+        CLEAR_PICKS_STEP,
+    ]
+    return add_history_batch(ctx, args.project_path, steps)
+
+
+class ProjectionInput(ProjectInput):
+    curves: list[EntityRef] = Field(
+        min_length=1,
+        description=(
+            "Curve items to project: 'container:item' or a curve name in the default "
+            "'Curves' container."
+        ),
+    )
+    target_solid: EntityRef = Field(description="Target solid reference 'component:solid'.")
+    embed: bool = Field(
+        default=False, description="Imprint the projected curves into the target solid."
+    )
+    delete_curve: bool = Field(
+        default=False, description="Delete the original curves (requires embed=true)."
+    )
+
+    @model_validator(mode="after")
+    def _check_delete(self) -> "ProjectionInput":
+        if self.delete_curve and not self.embed:
+            raise ValueError("delete_curve requires embed=true")
+        return self
+
+
+@tool(
+    path=("geometry", "project"),
+    description="Project curve items onto a solid.",
+)
+def project_curves(args: ProjectionInput, ctx: ToolContext) -> dict[str, Any]:
+    curves = [
+        curve if ":" in curve else f"Curves:{curve}" for curve in args.curves
+    ]
+    builder = (
+        VBABuilder("Projection")
+        .call("Reset")
+        .set("Name", curves[0])
+    )
+    for curve in curves[1:]:
+        builder.set("AddName", curve)
+    code = (
+        builder.set("TargetSolid", args.target_solid)
+        .set_bool("EmbedInTarget", args.embed)
+        .set_bool("DeleteCurve", args.delete_curve)
+        .call("Project")
+        .build()
+    )
+    return add_history(
+        ctx, args.project_path, f"Project curves:{args.target_solid}", code
+    )
+
+
 __all__ = [
+    "ArcInput",
+    "CircleInput",
+    "EdgeCurveInput",
+    "EllipseInput",
+    "LineInput",
+    "ProjectionInput",
+    "SplineInput",
     "CurveInput",
     "ExtrudeInput",
     "FaceInput",
@@ -737,17 +1023,24 @@ __all__ = [
     "RectangleInput",
     "RotateInput",
     "analytical_curve_block",
+    "create_arc",
+    "create_circle",
     "create_curve",
+    "create_edge_curve",
+    "create_ellipse",
     "create_extrude",
     "create_face",
+    "create_line",
     "create_polygon",
     "create_rectangle",
     "create_rotate",
+    "create_spline",
     "extrude_block",
     "extrude_faces_block",
     "face_block",
     "normalize_extrude_args",
     "polygon3d_block",
+    "project_curves",
     "rectangle_block",
     "rotate_picks_block",
     "rotate_profile_block",

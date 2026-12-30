@@ -289,6 +289,210 @@ def test_component_rectangle_polygon_curve_face() -> None:
         )
 
 
+def test_create_curve_items() -> None:
+    _, calls = run_tool(
+        "geometry-create-line",
+        {**BASE, "name": "l1", "x1": -5, "y1": 0, "x2": 5, "y2": 0},
+    )
+    assert calls[0][0] == "Define Line:l1"
+    assert calls[0][1] == (
+        "With Line\n"
+        "  .Reset\n"
+        '  .Name "l1"\n'
+        '  .Curve "Curves"\n'
+        '  .X1 "-5"\n'
+        '  .Y1 "0"\n'
+        '  .X2 "5"\n'
+        '  .Y2 "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-circle",
+        {**BASE, "name": "c1", "radius": 2, "center_x": 1, "center_y": 2, "segments": 6},
+    )
+    assert calls[0][0] == "Define Circle:c1"
+    assert calls[0][1] == (
+        "With Circle\n"
+        "  .Reset\n"
+        '  .Name "c1"\n'
+        '  .Curve "Curves"\n'
+        '  .Radius "2"\n'
+        '  .Xcenter "1"\n'
+        '  .Ycenter "2"\n'
+        '  .Segments "6"\n'
+        "  .Create\n"
+        "End With"
+    )
+    with pytest.raises(ValidationError):
+        run_tool("geometry-create-circle", {**BASE, "name": "bad", "radius": 2, "segments": 2})
+
+    _, calls = run_tool(
+        "geometry-create-ellipse",
+        {**BASE, "name": "e1", "x_radius": 3, "y_radius": 1.5, "center_y": 5},
+    )
+    assert calls[0][0] == "Define Ellipse:e1"
+    assert calls[0][1] == (
+        "With Ellipse\n"
+        "  .Reset\n"
+        '  .Name "e1"\n'
+        '  .Curve "Curves"\n'
+        '  .XRadius "3"\n'
+        '  .YRadius "1.5"\n'
+        '  .Xcenter "0"\n'
+        '  .Ycenter "5"\n'
+        '  .Segments "0"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-arc",
+        {
+            **BASE,
+            "name": "a1",
+            "center_y": 12,
+            "x1": 2,
+            "y1": 12,
+            "x2": 0,
+            "y2": 14,
+            "orientation": "clockwise",
+        },
+    )
+    assert calls[0][0] == "Define Arc:a1"
+    assert calls[0][1] == (
+        "With Arc\n"
+        "  .Reset\n"
+        '  .Name "a1"\n'
+        '  .Curve "Curves"\n'
+        '  .Orientation "Clockwise"\n'
+        '  .Xcenter "0"\n'
+        '  .Ycenter "12"\n'
+        '  .X1 "2"\n'
+        '  .Y1 "12"\n'
+        '  .X2 "0"\n'
+        '  .Y2 "14"\n'
+        "  .Create\n"
+        "End With"
+    )
+
+    _, calls = run_tool(
+        "geometry-create-spline",
+        {**BASE, "name": "s1", "points": [[0, 10], ["a", 12], [4, 10]]},
+    )
+    assert calls[0][0] == "Define Spline:s1"
+    assert calls[0][1] == (
+        "With Spline\n"
+        "  .Reset\n"
+        '  .Name "s1"\n'
+        '  .Curve "Curves"\n'
+        '  .Point "0", "10"\n'
+        '  .LineTo "a", "12"\n'
+        '  .LineTo "4", "10"\n'
+        "  .Create\n"
+        "End With"
+    )
+    with pytest.raises(ValidationError):
+        run_tool("geometry-create-spline", {**BASE, "name": "bad", "points": [[0, 0]]})
+
+
+def test_edge_curve_projection_and_thicken_sheet() -> None:
+    _, calls = run_tool(
+        "geometry-create-edge-curve",
+        {
+            **BASE,
+            "name": "ec1",
+            "edges": ["component1:b1@-6,-4,-1.5", "component1:b1:140:90"],
+        },
+    )
+    assert [call[0] for call in calls] == [
+        "Pick:edge curve edges",
+        "Define EdgeCurve:ec1",
+        "Clear picks",
+    ]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickEdgeFromPoint "component1:b1", -6, -4, -1.5\n'
+        'Pick.PickEdgeFromId "component1:b1", "140", "90"'
+    )
+    assert calls[1][1] == (
+        "With EdgeCurve\n"
+        "  .Reset\n"
+        '  .Name "ec1"\n'
+        '  .Curve "Curves"\n'
+        "  .Create\n"
+        "End With"
+    )
+    assert calls[2][1] == "Pick.ClearAllPicks"
+    for bad in (
+        {"name": "ec", "edges": []},
+        {"name": "ec", "edges": ["component1:b1:140"]},
+        {"name": "ec", "edges": ["component1:b1@0,0"]},
+        {"name": "ec", "edges": ["b1@0,0,0"]},
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-create-edge-curve", {**BASE, **bad})
+
+    _, calls = run_tool(
+        "geometry-project",
+        {
+            **BASE,
+            "curves": ["Curves:l1", "line2"],
+            "target_solid": "component1:b2",
+        },
+    )
+    assert calls[0][0] == "Project curves:component1:b2"
+    assert calls[0][1] == (
+        "With Projection\n"
+        "  .Reset\n"
+        '  .Name "Curves:l1"\n'
+        '  .AddName "Curves:line2"\n'
+        '  .TargetSolid "component1:b2"\n'
+        '  .EmbedInTarget "False"\n'
+        '  .DeleteCurve "False"\n'
+        "  .Project\n"
+        "End With"
+    )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-project",
+            {
+                **BASE,
+                "curves": ["l1"],
+                "target_solid": "component1:b2",
+                "delete_curve": True,
+            },
+        )
+
+    _, calls = run_tool(
+        "geometry-thicken-sheet",
+        {**BASE, "solid": "component1:sheet1", "thickness": "2*t"},
+    )
+    assert calls[0][0] == "Thicken sheet:component1:sheet1"
+    assert calls[0][1] == (
+        'Solid.ThickenSheetAdvanced "component1:sheet1", "Centered", "2*t", True'
+    )
+    _, calls = run_tool(
+        "geometry-thicken-sheet",
+        {
+            **BASE,
+            "solid": "component1:sheet1",
+            "thickness": 1,
+            "side": "outside",
+            "clear_picks": False,
+        },
+    )
+    assert calls[0][1] == (
+        'Solid.ThickenSheetAdvanced "component1:sheet1", "Outside", "1", False'
+    )
+    with pytest.raises(ValidationError):
+        run_tool(
+            "geometry-thicken-sheet",
+            {**BASE, "solid": "component1:sheet1", "thickness": 0},
+        )
+
+
 def test_create_extrude_and_holes() -> None:
     square = [[0, 0], [1, 0], [1, 1], [0, 1]]
     _, calls = run_tool(
@@ -688,6 +892,90 @@ def test_loft_from_faces() -> None:
             "geometry-loft",
             {**BASE, "name": "joined", "faces": ["component1:box@1,2"]},
         )
+
+
+def test_fillet_and_chamfer() -> None:
+    _, calls = run_tool(
+        "geometry-fillet",
+        {
+            **BASE,
+            "solid": "component1:b1",
+            "radius": 1,
+            "edges": ["component1:b1@0,0,2.5", "component1:b1:140:90"],
+        },
+    )
+    assert [call[0] for call in calls] == [
+        "Pick:fillet edges",
+        "Fillet:component1:b1",
+        "Clear picks",
+    ]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickEdgeFromPoint "component1:b1", 0, 0, 2.5\n'
+        'Pick.PickEdgeFromId "component1:b1", "140", "90"'
+    )
+    assert calls[1][1] == 'Solid.BlendEdge "1"'
+    assert calls[2][1] == "Pick.ClearAllPicks"
+
+    _, calls = run_tool(
+        "geometry-fillet",
+        {**BASE, "solid": "component1:b1", "radius": "r", "edges": ["component1:b1@0,0,2.5"]},
+    )
+    assert calls[1][1] == 'Solid.BlendEdge "r"'
+
+    for bad in (
+        {"solid": "component1:b1", "radius": 0, "edges": ["component1:b1@0,0,2.5"]},
+        {"solid": "component1:b1", "radius": 1, "edges": []},
+        {"solid": "component1:b1", "radius": 1, "edges": ["component1:b1@0,0"]},
+        {"solid": "component1:b1", "radius": 1, "edges": ["b1@0,0,2.5"]},
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-fillet", {**BASE, **bad})
+
+    _, calls = run_tool(
+        "geometry-chamfer",
+        {
+            **BASE,
+            "solid": "component1:b2",
+            "depth": 1,
+            "angle_deg": 30,
+            "swap_sides": True,
+            "face": "component1:b2:3",
+            "edges": ["component1:b2@0,20,2.5"],
+        },
+    )
+    assert [call[0] for call in calls] == [
+        "Pick:chamfer edges",
+        "Chamfer:component1:b2",
+        "Clear picks",
+    ]
+    assert calls[0][1] == (
+        "Pick.ClearAllPicks\n"
+        'Pick.PickEdgeFromPoint "component1:b2", 0, 20, 2.5'
+    )
+    assert calls[1][1] == 'Solid.ChamferEdge "1", "30", True, 3'
+    assert calls[2][1] == "Pick.ClearAllPicks"
+
+    _, calls = run_tool(
+        "geometry-chamfer",
+        {
+            **BASE,
+            "solid": "component1:b2",
+            "depth": 0.5,
+            "face": "component1:b2:3",
+            "edges": ["component1:b2@0,20,2.5"],
+        },
+    )
+    assert calls[1][1] == 'Solid.ChamferEdge "0.5", "45", False, 3'
+
+    for bad in (
+        {"solid": "component1:b2", "depth": 0, "face": "component1:b2:3", "edges": ["component1:b2@0,20,2.5"]},
+        {"solid": "component1:b2", "depth": 1, "edges": ["component1:b2@0,20,2.5"]},
+        {"solid": "component1:b2", "depth": 1, "face": "component1:b2@1,2", "edges": ["component1:b2@0,20,2.5"]},
+        {"solid": "component1:b2", "depth": 1, "face": "component1:b2:3", "edges": []},
+    ):
+        with pytest.raises(ValidationError):
+            run_tool("geometry-chamfer", {**BASE, **bad})
 
 
 def test_boolean_tools() -> None:
