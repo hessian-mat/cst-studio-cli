@@ -18,7 +18,7 @@ class DoctorInput(ToolInput):
 
 @tool(
     path=("doctor",),
-    description="Diagnose the CST installation, Python runtime compatibility, local help, and materials library.",
+    description="Check the CST installation, Python version, local help, and materials library.",
 )
 def doctor(args: DoctorInput, ctx: ToolContext) -> dict[str, Any]:
     info = install.describe_install(args.cst_root)

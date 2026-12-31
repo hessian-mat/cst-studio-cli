@@ -16,7 +16,7 @@ geometry-create-brick`).
 
 | Group | Commands | Description |
 | --- | --- | --- |
-| [`batch`](#batch) | 1 | Run the tool calls listed in a JSON batch file sequentially and report each step. |
+| [`batch`](#batch) | 1 | Run the tool calls listed in a JSON batch file sequentially. |
 | [`boundary`](#boundary) | 8 | Boundary conditions, background and symmetry settings. |
 | [`docs`](#docs) | 3 | Offline CST help and VBA reference. |
 | [`doctor`](#doctor) | 1 | Diagnose the CST installation and environment. |
@@ -53,15 +53,15 @@ geometry-create-brick`).
 
 ## batch
 
-Run the tool calls listed in a JSON batch file sequentially and report each step.
+Run the tool calls listed in a JSON batch file sequentially.
 
 | Command | Description |
 | --- | --- |
-| `batch` | Run the tool calls listed in a JSON batch file sequentially and report each step. |
+| `batch` | Run the tool calls listed in a JSON batch file sequentially. |
 
 ### batch
 
-Run the tool calls listed in a JSON batch file sequentially and report each step.
+Run the tool calls listed in a JSON batch file sequentially.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -234,11 +234,11 @@ Diagnose the CST installation and environment.
 
 | Command | Description |
 | --- | --- |
-| `doctor` | Diagnose the CST installation, Python runtime compatibility, local help, and materials library. |
+| `doctor` | Check the CST installation, Python version, local help, and materials library. |
 
 ### doctor
 
-Diagnose the CST installation, Python runtime compatibility, local help, and materials library.
+Check the CST installation, Python version, local help, and materials library.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |

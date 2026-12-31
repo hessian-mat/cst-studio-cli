@@ -116,21 +116,33 @@ choices and required fields in CI.
 ## Batch files
 
 `cst-cli batch --file-path <path>` runs the tool calls in a JSON file sequentially in one
-process. The file is either a JSON array of steps or `{"steps": [...]}`:
+process. The file is either a JSON array of steps or `{"env": [...], "steps": [...]}`:
 
 ```json
 {
+  "env": {
+    "CST_PROJECT_PATH": "D:/work/patch.cst",
+    "CST_INSTALL_ROOT": "D:/Program Files/CST Studio Suite 2025"
+  },
   "steps": [
-    {"tool": "project create", "args": {"project_path": "D:/work/patch.cst", "project_type": "mws"}},
-    {"tool": "parameter set", "args": {"project_path": "D:/work/patch.cst", "name": "L", "value": 20}},
+    {"tool": "project units", "args": {"length": "mm", "frequency": "GHz"}},
+    {"tool": "parameter set", "args": {"name": "L", "value": 20}},
     {"tool": "geometry create brick", "args": {
-      "project_path": "D:/work/patch.cst", "name": "patch",
+      "name": "patch",
       "x_min": "-L/2", "x_max": "L/2", "y_min": "-L/2", "y_max": "L/2", "z_min": 0, "z_max": 0.035
     }}
   ]
 }
 ```
 
+- `env` (optional) sets environment variables for the duration of the batch, covering both
+  planning (e.g. `CST_PROJECT_PATH` filling an omitted `project_path`) and every step's
+  handler/child processes (e.g. `CST_INSTALL_ROOT`, `CST_DISCOVER`, `PATH`). Use a
+  `{name: value}` object (canonical) or a list of `"NAME=VALUE"` strings. Names must match
+  `[A-Za-z_][A-Za-z0-9_]*`, values must be strings, and duplicate names are rejected.
+  Variables are restored when the batch ends (including after a failing step). The
+  applied entries are echoed under `env` (as an object) in the summary and dry-run plan.
+  `env` does not perform `${NAME}` substitution inside step arguments.
 - `tool` accepts a slug (`geometry-create-brick`) or a command path (`geometry create brick`).
 - `args` has the same shape as an `--args-file` object. Each step is validated before the
   first step runs; an unknown tool or invalid step fails immediately.
@@ -138,7 +150,7 @@ process. The file is either a JSON array of steps or `{"steps": [...]}`:
   envelope data is a summary:
 
 ```json
-{"file": "...", "total": 3, "succeeded": 3, "failed": 0, "elapsed_seconds": 0.42,
+{"file": "...", "env": {"CST_PROJECT_PATH": "D:/work/patch.cst"}, "total": 3, "succeeded": 3, "failed": 0, "elapsed_seconds": 0.42,
  "backups": [{"project_path": "...", "backup_path": "...", "label": "pre-batch", "saved_before_copy": false, ...}],
  "steps": [{"step": 1, "tool": "project create", "status": "success", "elapsed_seconds": 0.12, "data": {...}}]}
 ```
@@ -156,7 +168,7 @@ process. The file is either a JSON array of steps or `{"steps": [...]}`:
   at `--no-backup`.
 - `--no-backup` skips the automatic pre-batch backups.
 - `--dry-run` validates the whole file without running any handler; its plan lists the
-  would-be backups under `backups` and writes no archive.
+  applied `env` entries, the would-be backups under `backups`, and writes no archive.
 
 ## Verbose mode
 

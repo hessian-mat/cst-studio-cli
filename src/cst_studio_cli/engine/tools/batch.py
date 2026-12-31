@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator
 
 from ...settings import default_project_path
 from ..core import backup as backup_core
@@ -31,10 +33,81 @@ class BatchStep(ToolInput):
 
 
 class BatchJob(ToolInput):
+    env: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Environment variables applied while the batch is planned and run: a "
+            "{name: value} object or a list of 'NAME=VALUE' strings."
+        ),
+    )
     steps: list[BatchStep] = Field(min_length=1, description="Tool calls to run in order.")
 
+    @field_validator("env", mode="before")
+    @classmethod
+    def _normalize_env(cls, value: Any) -> Any:
+        if value is None:
+            return {}
+        if isinstance(value, dict):
+            return {str(name): item for name, item in value.items()}
+        if isinstance(value, list):
+            normalized: dict[str, str] = {}
+            seen: set[str] = set()
+            for index, item in enumerate(value, start=1):
+                if not isinstance(item, str):
+                    raise ValueError(
+                        f"env entry {index} must be a 'NAME=VALUE' string"
+                    )
+                name, sep, val = item.partition("=")
+                name = name.strip()
+                if not sep or not name:
+                    raise ValueError(
+                        f"env entry {index} must be a 'NAME=VALUE' string"
+                    )
+                key = os.path.normcase(name)
+                if key in seen:
+                    raise ValueError(f"duplicate env name: {name}")
+                seen.add(key)
+                normalized[name] = val
+            return normalized
+        return value
 
-def _load_steps(path_text: str) -> tuple[Path, list[BatchStep]]:
+    @field_validator("env")
+    @classmethod
+    def _validate_env(cls, env: dict[str, str]) -> dict[str, str]:
+        seen: set[str] = set()
+        for name in env:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                raise ValueError(f"invalid env name: {name!r}")
+            key = os.path.normcase(name)
+            if key in seen:
+                raise ValueError(f"duplicate env name: {name}")
+            seen.add(key)
+        return env
+
+
+@contextmanager
+def _applied_env(env: dict[str, str]):
+    previous: dict[str, str | None] = {}
+    for name, value in env.items():
+        key = os.path.normcase(name)
+        if key not in previous:
+            previous[key] = os.environ.get(name)
+        os.environ[name] = value
+    try:
+        yield
+    finally:
+        for name in env:
+            key = os.path.normcase(name)
+            old = previous.get(key)
+            if old is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = old
+
+
+def _load_steps(
+    path_text: str,
+) -> tuple[Path, list[BatchStep], dict[str, str]]:
     path = Path(path_text).expanduser().resolve()
     if not path.is_file():
         raise FileNotFoundError(f"batch file not found: {path}")
@@ -50,7 +123,8 @@ def _load_steps(path_text: str) -> tuple[Path, list[BatchStep]]:
         payload = {"steps": payload}
     if not isinstance(payload, dict):
         raise ValueError("batch file must be a JSON object with 'steps' or a JSON array of steps")
-    return path, BatchJob.model_validate(payload).steps
+    job = BatchJob.model_validate(payload)
+    return path, job.steps, job.env
 
 
 def _validation_message(exc: ValidationError) -> str:
@@ -181,6 +255,10 @@ def _backup_failure_envelope(failure: _BackupFailed) -> dict[str, Any]:
     }
 
 
+def _env_record(env: dict[str, str]) -> dict[str, str]:
+    return dict(env)
+
+
 def run_batch_file(
     path_text: str,
     *,
@@ -188,7 +266,27 @@ def run_batch_file(
     no_backup: bool = False,
     context: ToolContext | None = None,
 ) -> dict[str, Any]:
-    path, steps = _load_steps(path_text)
+    path, steps, env = _load_steps(path_text)
+    with _applied_env(env):
+        return _run_batch(
+            path,
+            steps,
+            env,
+            verbose=verbose,
+            no_backup=no_backup,
+            context=context,
+        )
+
+
+def _run_batch(
+    path: Path,
+    steps: list[BatchStep],
+    env: dict[str, str],
+    *,
+    verbose: bool,
+    no_backup: bool,
+    context: ToolContext | None,
+) -> dict[str, Any]:
     planned = _plan_steps(steps)
     backups: list[dict[str, Any]] = []
     if not no_backup:
@@ -239,6 +337,7 @@ def run_batch_file(
 
     summary: dict[str, Any] = {
         "file": str(path),
+        "env": _env_record(env),
         "total": len(planned),
         "succeeded": succeeded,
         "failed": failed,
@@ -260,17 +359,19 @@ def run_batch_file(
 
 
 def plan_batch_file(path_text: str, *, no_backup: bool = False) -> dict[str, Any]:
-    path, steps = _load_steps(path_text)
-    planned = _plan_steps(steps)
-    backups: list[dict[str, Any]] = []
-    if not no_backup:
-        for project_path in planned_project_paths(planned):
-            if Path(project_path).is_file():
-                backups.append(
-                    backup_core.plan_backup(project_path, label="pre-batch")
-                )
+    path, steps, env = _load_steps(path_text)
+    with _applied_env(env):
+        planned = _plan_steps(steps)
+        backups: list[dict[str, Any]] = []
+        if not no_backup:
+            for project_path in planned_project_paths(planned):
+                if Path(project_path).is_file():
+                    backups.append(
+                        backup_core.plan_backup(project_path, label="pre-batch")
+                    )
     return {
         "file": str(path),
+        "env": _env_record(env),
         "total": len(planned),
         "backups": backups,
         "steps": [
@@ -287,7 +388,7 @@ def plan_batch_file(path_text: str, *, no_backup: bool = False) -> dict[str, Any
 
 @tool(
     path=("batch",),
-    description="Run the tool calls listed in a JSON batch file sequentially and report each step.",
+    description="Run the tool calls listed in a JSON batch file sequentially.",
     dry_run=lambda args: plan_batch_file(args.file_path, no_backup=args.no_backup),
 )
 def batch_run(args: BatchInput, ctx: ToolContext) -> dict[str, Any]:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +55,87 @@ def test_batch_accepts_bare_list_and_tool_slug(tmp_path: Path) -> None:
     assert err == ""
     steps = payload["data"]["steps"]
     assert [step["data"]["result"] for step in steps] == ["a", "b"]
+
+
+def test_batch_env_applies_to_planning_and_steps_and_restores(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    monkeypatch.delenv("CST_BATCH_TEST_VAR", raising=False)
+    monkeypatch.delenv("CST_BATCH_TEST_OTHER", raising=False)
+    path = _write(
+        tmp_path,
+        {
+            "env": [
+                "CST_BATCH_TEST_VAR=hello",
+                "CST_BATCH_TEST_OTHER=42=tail",
+            ],
+            "steps": [
+                {
+                    "tool": "python",
+                    "args": {
+                        "code": (
+                            "import os; result = [os.environ.get('CST_BATCH_TEST_VAR'), "
+                            "os.environ.get('CST_BATCH_TEST_OTHER')]"
+                        )
+                    },
+                }
+            ],
+        },
+    )
+    code, payload, err = run_json(["batch", "--file-path", path])
+    assert code == 0, payload
+    assert err == ""
+    data = payload["data"]
+    assert data["env"] == {
+        "CST_BATCH_TEST_VAR": "hello",
+        "CST_BATCH_TEST_OTHER": "42=tail",
+    }
+    assert data["steps"][0]["data"]["result"] == ["hello", "42=tail"]
+    assert "CST_BATCH_TEST_VAR" not in os.environ
+    assert "CST_BATCH_TEST_OTHER" not in os.environ
+
+
+def test_batch_env_fills_default_project_path_in_dry_run(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    project = tmp_path / "demo.cst"
+    monkeypatch.delenv("CST_PROJECT_PATH", raising=False)
+    path = _write(
+        tmp_path,
+        {
+            "env": {"CST_PROJECT_PATH": str(project)},
+            "steps": [
+                {"tool": "project units", "args": {"length": "mm", "frequency": "GHz"}}
+            ],
+        },
+    )
+    code, payload, err = run_json(["batch", "--file-path", path, "--dry-run"])
+    assert code == 0, payload
+    assert err == ""
+    assert payload["data"]["env"] == {"CST_PROJECT_PATH": str(project)}
+    assert payload["data"]["steps"][0]["args"]["project_path"] == str(project)
+    assert "CST_PROJECT_PATH" not in os.environ
+
+
+def test_batch_rejects_invalid_env_entries(tmp_path: Path) -> None:
+    for env in (
+        ["NO_EQUALS"],
+        ["=value"],
+        ["1BAD=value"],
+        ["BAD-NAME=value"],
+        ["A=1", "A=2"],
+        [{"name": "A", "value": "1"}],
+        {"A": 1},
+        {"BAD-NAME": "value"},
+    ):
+        path = _write(
+            tmp_path,
+            {"env": env, "steps": [{"tool": "python", "args": {"code": "result = 1"}}]},
+        )
+        code, payload, err = run_json(["batch", "--file-path", path])
+        assert code == 1, env
+        assert err == ""
+        assert payload["error"]["type"] == "invalid_argument", env
 
 
 def test_batch_stops_at_first_failure_and_returns_step_report(tmp_path: Path) -> None:
