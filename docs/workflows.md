@@ -342,6 +342,35 @@ cst-cli ds export-touchstone --project-path D:/work/filter.cst \
 otherwise the file must exist and its absolute path is stored. Reading schematic results 
 uses the `result` commands with `--module-type schematic` (`result runs`, `result get --run-id`).
 
+## Parameter sweeps and the optimizer
+
+Parameter sweeps are configured through `simulation sweep set`, which sets one parameter with 
+`--name --start --stop --steps`; `--simulation-type` defaults to the active HF solver. 
+`simulation sweep start` launches the sweep and returns while CST continues solving, and each 
+sample is stored as its own run id, which can be read with `result runs` and `result get --run-id`.
+
+`simulation optimize set` configures parameter bounds, goals (`minimize`, `maximize`, or
+`target` on a result tree path), and optional constraints. `simulation optimize start` launches 
+the optimization with the same results guard, refusing a project with existing results unless 
+`--clear-results true` is specified, so poll with `simulation wait` and read each run by id. 
+`--method` selects the algorithm and its budget.
+
+| `--method` | Budget options |
+| --- | --- |
+| `trust-region`, `nelder-mead`, `cmaes` | `--max-evaluations` (default 100) |
+| `genetic`, `particle-swarm` | `--max-iterations`, `--population-size` (genetic requires a multiple of 4); plus `--use-interpolation`, `--initial-distribution` |
+| `quasi-newton` | `--anchors` (default 5), `--passes` (1-10, default 1) |
+| `powell` | `--accuracy` (default 0.01) |
+
+```shell
+cst-cli simulation optimize set --project-path D:/work/patch.cst \
+  --parameters '[{"name":"L","min":8,"max":12},{"name":"W","min":4,"max":8}]' \
+  --goals '[{"result_path":"1D Results\\S-Parameters\\S1,1","type":"minimize"}]' \
+  --method cmaes --max-evaluations 100
+cst-cli simulation optimize start --project-path D:/work/patch.cst
+cst-cli simulation wait --project-path D:/work/patch.cst --timeout-seconds 3600
+```
+
 ## Batch pipeline
 
 A JSON batch runs several tools sequentially in one process and stops at the first failure.

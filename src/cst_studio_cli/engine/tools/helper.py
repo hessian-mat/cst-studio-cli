@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import sys
+import time
 from typing import Any
 
+from ..core import simulation as simulation_core
+from ..vba import VbaExecutionError
 from .registry import ToolContext
 
 
@@ -100,13 +103,91 @@ def query_line(ctx: ToolContext, lines: list[str] | str) -> list[str]:
     return ctx.require_executor().query(code)
 
 
+RESULT_FOLDERS: tuple[str, ...] = ("1D Results", "2D/3D Results", "Farfields")
+
+NON_RESULT_ITEMS: frozenset[str] = frozenset({"Materials"})
+
+
+def results_present(ctx: ToolContext) -> bool:
+    lines = [
+        "On Error Resume Next",
+        "Dim cstResChild As String",
+        "Dim cstResNext As String",
+        "Dim cstResCount As Integer",
+    ]
+    for folder in RESULT_FOLDERS:
+        lines += [
+            'cstResChild = ""',
+            f'cstResChild = Resulttree.GetFirstChildName("{folder}")',
+            "cstResCount = 0",
+            'Do While cstResChild <> "" And cstResCount < 50',
+            '  Debug.Print "item" & vbTab & cstResChild',
+            '  cstResNext = ""',
+            "  cstResNext = Resulttree.GetNextItemName(cstResChild)",
+            "  cstResChild = cstResNext",
+            "  cstResCount = cstResCount + 1",
+            "Loop",
+        ]
+    lines.append('Debug.Print "done"')
+    rows = query_line(ctx, lines)
+    done = False
+    items: list[str] = []
+    for row in rows:
+        text = row.rstrip("\r")
+        if text == "done":
+            done = True
+            continue
+        key, sep, value = text.partition("\t")
+        if sep and key == "item":
+            items.append(value.strip())
+    if not done:
+        raise RuntimeError(
+            "could not determine whether the project already has simulation results"
+        )
+    return any(item and item not in NON_RESULT_ITEMS for item in items)
+
+
+def start_blocking(
+    ctx: ToolContext,
+    project: Any,
+    code: str,
+    *,
+    timeout_seconds: float,
+    running_message: str,
+) -> dict[str, Any]:
+    executor = ctx.require_executor()
+    started_at = time.monotonic()
+    try:
+        executor.execute_now(code, validate=True, timeout=timeout_seconds)
+    except VbaExecutionError as exc:
+        if exc.timed_out and simulation_core.is_solver_running(project):
+            return {
+                "started": True,
+                "completed": False,
+                "running": True,
+                "message": running_message,
+            }
+        raise
+    running = simulation_core.is_solver_running(project)
+    return {
+        "started": True,
+        "completed": not running,
+        "running": running,
+        "elapsed_seconds": round(time.monotonic() - started_at, 3),
+    }
+
+
 __all__ = [
-    "execute_now",
-    "add_history_batch",
-    "show_vba",
+    "NON_RESULT_ITEMS",
+    "RESULT_FOLDERS",
     "add_history",
-    "to_scaler",
-    "query_kv_lines",
+    "add_history_batch",
+    "execute_now",
     "parse_kv_rows",
+    "query_kv_lines",
     "query_line",
+    "results_present",
+    "show_vba",
+    "start_blocking",
+    "to_scaler",
 ]

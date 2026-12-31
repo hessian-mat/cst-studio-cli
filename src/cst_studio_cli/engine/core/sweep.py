@@ -18,10 +18,6 @@ ACTIVE_SOLVER_SWEEP_TYPES: dict[str, str] = {
 
 DEFAULT_SIMULATION_TYPE = "transient"
 
-RESULT_FOLDERS: tuple[str, ...] = ("1D Results", "2D/3D Results", "Farfields")
-
-NON_RESULT_ITEMS: frozenset[str] = frozenset({"Materials"})
-
 
 def sweep_type_for_solver(solver_type: str | None) -> str | None:
     if not solver_type:
@@ -79,8 +75,6 @@ def build_parameter_sweep_vba(
 __all__ = [
     "ACTIVE_SOLVER_SWEEP_TYPES",
     "DEFAULT_SIMULATION_TYPE",
-    "NON_RESULT_ITEMS",
-    "RESULT_FOLDERS",
     "SWEEP_SIMULATION_TYPES",
     "build_parameter_sweep_vba",
     "sequence_name",

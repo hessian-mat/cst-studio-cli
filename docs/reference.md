@@ -2,7 +2,7 @@
 
 # Command reference
 
-`cst-cli` exposes 169 commands across 22 groups. Every command accepts the
+`cst-cli` exposes 171 commands across 22 groups. Every command accepts the
 global options (`-f/--format`, `--json`, `-v/--verbose`) and the tool input options
 (`--args-json`, `--args-file`, `--args-stdin`, `--dry-run`). See
 [cli.md](cli.md) for how arguments are merged, how output is formatted, and how errors
@@ -33,7 +33,7 @@ geometry-create-brick`).
 | [`python`](#python) | 1 | Execute Python inside the runtime process. |
 | [`result`](#result) | 5 | Result listing, reads and exports. |
 | [`session`](#session) | 3 | Attach to, detach from and inspect a CST session. |
-| [`simulation`](#simulation) | 8 | Manage solver runs and parameter sweeps. |
+| [`simulation`](#simulation) | 10 | Manage solver runs and parameter sweeps. |
 | [`skills`](#skills) | 5 | Install and manage the cst-cli agent skill for AI agent harnesses. |
 | [`solver`](#solver) | 11 | Solver configuration. |
 | [`tool`](#tool) | 2 | Inspect the tool catalog. |
@@ -2058,6 +2058,8 @@ Manage solver runs and parameter sweeps.
 
 | Command | Description |
 | --- | --- |
+| `simulation optimize set` | Configure the CST optimizer. |
+| `simulation optimize start` | Start the configured CST optimizer. |
 | `simulation pause` | Pause the currently running CST solver. |
 | `simulation resume` | Resume a paused CST solver. |
 | `simulation start` | Start the CST solver asynchronously for the verified working project. |
@@ -2066,6 +2068,36 @@ Manage solver runs and parameter sweeps.
 | `simulation sweep set` | Configure a parameter sweep. |
 | `simulation sweep start` | Start the configured parameter sweep. |
 | `simulation wait` | Poll simulation status until the solver finishes or the timeout expires. |
+
+### simulation optimize set
+
+Configure the CST optimizer.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--parameters` | JSON array | required | Parameters to vary. |
+| `--goals` | JSON array | required | Optimization goals. |
+| `--constraints` | JSON array | `[]` | Optional constraints. |
+| `--method` | choice: trust-region, nelder-mead, cmaes, genetic, particle-swarm, quasi-newton, powell | "trust-region" | Optimization method. |
+| `--max-evaluations` | int | - | Maximum solver evaluations. |
+| `--max-iterations` | int | - | Maximum iterations. |
+| `--population-size` | int | - | Population size. |
+| `--passes` | int | - | Quasi-Newton passes. |
+| `--anchors` | int | - | Samples per parameter. |
+| `--accuracy` | float | - | Stop accuracy. |
+| `--use-interpolation` | bool | false | Use interpolation. |
+| `--initial-distribution` | choice: uniform, latin-hypercube, noisy-latin-hypercube, cube | - | Initial distribution. |
+
+### simulation optimize start
+
+Start the configured CST optimizer.
+
+| Flag | Type | Default | Description |
+| --- | --- | --- | --- |
+| `--project-path` | str | required | Path to the target .cst project. |
+| `--timeout-seconds` | float | 10.0 | Start timeout in seconds. |
+| `--clear-results` | bool | false | Delete existing results before starting. |
 
 ### simulation pause
 

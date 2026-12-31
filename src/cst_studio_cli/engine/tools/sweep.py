@@ -1,14 +1,19 @@
 from __future__ import annotations
 
-import time
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
 from ..core import simulation as simulation_core
 from ..core import sweep as sweep_core
-from ..vba import VbaExecutionError
-from .helper import execute_now, parse_kv_rows, query_kv_lines, query_line
+from .helper import (
+    execute_now,
+    parse_kv_rows,
+    query_kv_lines,
+    query_line,
+    results_present,
+    start_blocking,
+)
 from .registry import ProjectInput, ToolContext, tool
 
 ParamName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
@@ -53,47 +58,6 @@ def _detect_simulation_type(ctx: ToolContext) -> str | None:
     return sweep_core.sweep_type_for_solver(values.get("solver_type"))
 
 
-def _results_present(ctx: ToolContext) -> bool:
-    lines = [
-        "On Error Resume Next",
-        "Dim cstSweepChild As String",
-        "Dim cstSweepNext As String",
-        "Dim cstSweepCount As Integer",
-    ]
-    for folder in sweep_core.RESULT_FOLDERS:
-        lines += [
-            'cstSweepChild = ""',
-            f'cstSweepChild = Resulttree.GetFirstChildName("{folder}")',
-            "cstSweepCount = 0",
-            'Do While cstSweepChild <> "" And cstSweepCount < 50',
-            '  Debug.Print "item" & vbTab & cstSweepChild',
-            '  cstSweepNext = ""',
-            "  cstSweepNext = Resulttree.GetNextItemName(cstSweepChild)",
-            "  cstSweepChild = cstSweepNext",
-            "  cstSweepCount = cstSweepCount + 1",
-            "Loop",
-        ]
-    lines.append('Debug.Print "done"')
-    rows = query_line(ctx, lines)
-    done = False
-    items: list[str] = []
-    for row in rows:
-        text = row.rstrip("\r")
-        if text == "done":
-            done = True
-            continue
-        key, sep, value = text.partition("\t")
-        if sep and key == "item":
-            items.append(value.strip())
-    if not done:
-        raise RuntimeError(
-            "could not determine whether the project already has simulation results"
-        )
-    return any(
-        item and item not in sweep_core.NON_RESULT_ITEMS for item in items
-    )
-
-
 @tool(
     path=("simulation", "sweep", "set"),
     description="Configure a parameter sweep.",
@@ -134,7 +98,7 @@ def simulation_sweep_start(args: SweepStartInput, ctx: ToolContext) -> dict[str,
     if simulation_core.is_solver_running(project):
         raise RuntimeError("a solver is already running for this project")
     cleared = False
-    if _results_present(ctx):
+    if results_present(ctx):
         if not args.clear_results:
             raise RuntimeError(
                 "project already has simulation results; export what you need and run "
@@ -143,34 +107,20 @@ def simulation_sweep_start(args: SweepStartInput, ctx: ToolContext) -> dict[str,
         execute_now(ctx, args.project_path, "DeleteResults", validate=True)
         cleared = True
 
-    executor = ctx.require_executor()
-    started_at = time.monotonic()
-    try:
-        executor.execute_now(
-            "ParameterSweep.Start", validate=True, timeout=args.timeout_seconds
-        )
-    except VbaExecutionError as exc:
-        if exc.timed_out and simulation_core.is_solver_running(project):
-            return {
-                "project_path": args.project_path,
-                "started": True,
-                "completed": False,
-                "running": True,
-                "cleared_results": cleared,
-                "message": (
-                    "Parameter sweep is running inside CST; poll with `cst-cli simulation wait`, "
-                    "then read per-sample results by run id."
-                ),
-            }
-        raise
-    running = simulation_core.is_solver_running(project)
+    started = start_blocking(
+        ctx,
+        project,
+        "ParameterSweep.Start",
+        timeout_seconds=args.timeout_seconds,
+        running_message=(
+            "Parameter sweep is running inside CST; poll with `cst-cli simulation wait`, "
+            "then read per-sample results by run id."
+        ),
+    )
     return {
         "project_path": args.project_path,
-        "started": True,
-        "completed": not running,
-        "running": running,
         "cleared_results": cleared,
-        "elapsed_seconds": round(time.monotonic() - started_at, 3),
+        **started,
     }
 
 
