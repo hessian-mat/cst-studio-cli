@@ -1,4 +1,7 @@
 coverage:
+  range: 60...90
+  round: nearest
+  precision: 1
   status:
     project:
       default:
