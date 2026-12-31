@@ -185,6 +185,20 @@ def test_ds_create_passives_and_ground_emit_block_vba() -> None:
     assert '    .Type("Ground")' in ex.immediate[0]
     assert '    .Name("GND1")' in ex.immediate[0]
 
+    for tool_name, value_key, bad_unit in [
+        ("ds create resistor", "resistance", "ohm"),
+        ("ds create capacitor", "capacitance", "pf"),
+        ("ds create inductor", "inductance", "nh"),
+        ("ds sweep freq", None, "ghz"),
+    ]:
+        model = get_tool(tool_name).input_model
+        payload = {**BASE, "unit": bad_unit}
+        if value_key is not None:
+            payload["name"] = "X1"
+            payload[value_key] = 1
+        with pytest.raises(ValidationError):
+            model.model_validate(payload)
+
 
 def test_ds_create_resistor_accepts_parameter_expression() -> None:
     _, ex = run_tool(

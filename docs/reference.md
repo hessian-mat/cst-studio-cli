@@ -285,7 +285,7 @@ Add a capacitor block.
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
 | `--capacitance` | expression | required | Capacitance. |
-| `--unit` | str | "pF" | Capacitance unit. |
+| `--unit` | choice: fF, pF, nF, uF, mF, F | "pF" | Capacitance unit (case-sensitive). |
 
 ### ds create diode
 
@@ -324,7 +324,7 @@ Add an inductor block.
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
 | `--inductance` | expression | required | Inductance. |
-| `--unit` | str | "nH" | Inductance unit. |
+| `--unit` | choice: pH, nH, uH, mH, H | "nH" | Inductance unit (case-sensitive). |
 
 ### ds create port
 
@@ -353,7 +353,7 @@ Add a resistor block.
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
 | `--resistance` | expression | required | Resistance. |
-| `--unit` | str | "Ohm" | Resistance unit. |
+| `--unit` | choice: uOhm, mOhm, Ohm, kOhm, MOhm, GOhm | "Ohm" | Resistance unit (case-sensitive). |
 
 ### ds export-touchstone
 
@@ -402,7 +402,7 @@ Configure an S-parameter frequency sweep task.
 | `--f-min` | float | 0.0 | Minimum frequency. |
 | `--f-max` | float | 10.0 | Maximum frequency. |
 | `--samples` | int | 101 | Frequency samples. |
-| `--unit` | str | "GHz" | Frequency unit. |
+| `--unit` | choice: Hz, kHz, MHz, GHz, THz, PHz | "GHz" | Frequency unit (case-sensitive). |
 | `--circuit-simulator` | str | "cst" | Circuit simulator. |
 | `--broadband-sweep` | bool | false | Broadband sweep flag. |
 | `--update-existing` | bool | true | Update an existing task. |

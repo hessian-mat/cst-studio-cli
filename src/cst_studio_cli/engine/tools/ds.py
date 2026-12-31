@@ -12,6 +12,7 @@ from ..core.schematic import (
 )
 from .helper import execute_now
 from .parameter import ParamName
+from .project import CapacitanceUnit, FrequencyUnit, InductanceUnit, ResistanceUnit
 from .registry import Dimension, Name, ProjectInput, ToolContext, ToolInput, tool
 
 BlockType = Literal["touchstone", "mws", "mws_file", "simulation_project_reference"]
@@ -25,19 +26,19 @@ class _PositionedInput(ProjectInput):
 class DsCreateResistorInput(_PositionedInput):
     name: Name = Field(description="Block name.")
     resistance: Dimension = Field(description="Resistance.")
-    unit: str = Field(default="Ohm", min_length=1, description="Resistance unit.")
+    unit: ResistanceUnit = Field(default="Ohm", description="Resistance unit (case-sensitive).")
 
 
 class DsCreateCapacitorInput(_PositionedInput):
     name: Name = Field(description="Block name.")
     capacitance: Dimension = Field(description="Capacitance.")
-    unit: str = Field(default="pF", min_length=1, description="Capacitance unit.")
+    unit: CapacitanceUnit = Field(default="pF", description="Capacitance unit (case-sensitive).")
 
 
 class DsCreateInductorInput(_PositionedInput):
     name: Name = Field(description="Block name.")
     inductance: Dimension = Field(description="Inductance.")
-    unit: str = Field(default="nH", min_length=1, description="Inductance unit.")
+    unit: InductanceUnit = Field(default="nH", description="Inductance unit (case-sensitive).")
 
 
 class DsCreateDiodeInput(_PositionedInput):
@@ -102,7 +103,7 @@ class DsSweepFreqInput(ProjectInput):
     f_min: float = Field(default=0.0, ge=0, description="Minimum frequency.")
     f_max: float = Field(default=10.0, gt=0, description="Maximum frequency.")
     samples: int = Field(default=101, ge=1, description="Frequency samples.")
-    unit: str = Field(default="GHz", min_length=1, description="Frequency unit.")
+    unit: FrequencyUnit = Field(default="GHz", description="Frequency unit (case-sensitive).")
     circuit_simulator: str = Field(default="cst", min_length=1, description="Circuit simulator.")
     broadband_sweep: bool = Field(default=False, description="Broadband sweep flag.")
     update_existing: bool = Field(default=True, description="Update an existing task.")
