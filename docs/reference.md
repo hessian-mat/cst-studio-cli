@@ -150,12 +150,12 @@ Set background space distances on all six sides.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--x-min-space` | number or expression | 30 | Background space at X min. |
-| `--x-max-space` | number or expression | 30 | Background space at X max. |
-| `--y-min-space` | number or expression | 30 | Background space at Y min. |
-| `--y-max-space` | number or expression | 30 | Background space at Y max. |
-| `--z-min-space` | number or expression | 50 | Background space at Z min. |
-| `--z-max-space` | number or expression | 100 | Background space at Z max. |
+| `--x-min-space` | expression | 30 | Background space at X min. |
+| `--x-max-space` | expression | 30 | Background space at X max. |
+| `--y-min-space` | expression | 30 | Background space at Y min. |
+| `--y-max-space` | expression | 30 | Background space at Y max. |
+| `--z-min-space` | expression | 50 | Background space at Z min. |
+| `--z-max-space` | expression | 100 | Background space at Z max. |
 
 ### boundary symmetry
 
@@ -177,10 +177,10 @@ Configure a Floquet unit-cell boundary with rectangular, rhombic or hexagonal la
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--fit-to-bounding-box` | bool | true | Fit the unit cell to the model bounding box (rectangular cell). |
 | `--lattice` | choice: rectangular, rhombic, hexagonal | - | Lattice type: rectangular (90 deg), rhombic, or hexagonal (60 deg). |
-| `--ds1` | number or expression | - | Lattice length S1 along X (required when fit_to_bounding_box is False). |
-| `--ds2` | number or expression | - | Lattice length S2 along Y' (required when fit_to_bounding_box is False). |
-| `--angle-deg` | number or expression | - | Grid angle between S1 and S2 in degrees (0..180). |
-| `--period` | number or expression | - | Hexagonal shortcut: sets ds1=ds2=period and angle_deg=60. |
+| `--ds1` | expression | - | Lattice length S1 along X (required when fit_to_bounding_box is False). |
+| `--ds2` | expression | - | Lattice length S2 along Y' (required when fit_to_bounding_box is False). |
+| `--angle-deg` | expression | - | Grid angle between S1 and S2 in degrees (0..180). |
+| `--period` | expression | - | Hexagonal shortcut: sets ds1=ds2=period and angle_deg=60. |
 | `--phase-x-deg` | float | 0 | Periodic phase shift along X in degrees. |
 | `--phase-y-deg` | float | 0 | Periodic phase shift along Y in degrees. |
 | `--z-bc` | choice: expanded_open, open, keep | "expanded_open" | Boundary condition to set on Zmin/Zmax, or 'keep' to leave them unchanged. |
@@ -284,7 +284,7 @@ Add a capacitor block.
 | `--x` | int | 50000 | Schematic X position. |
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
-| `--capacitance` | number or expression | required | Capacitance. |
+| `--capacitance` | expression | required | Capacitance. |
 | `--unit` | str | "pF" | Capacitance unit. |
 
 ### ds create diode
@@ -323,7 +323,7 @@ Add an inductor block.
 | `--x` | int | 50000 | Schematic X position. |
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
-| `--inductance` | number or expression | required | Inductance. |
+| `--inductance` | expression | required | Inductance. |
 | `--unit` | str | "nH" | Inductance unit. |
 
 ### ds create port
@@ -352,7 +352,7 @@ Add a resistor block.
 | `--x` | int | 50000 | Schematic X position. |
 | `--y` | int | 50000 | Schematic Y position. |
 | `--name` | str | required | Block name. |
-| `--resistance` | number or expression | required | Resistance. |
+| `--resistance` | expression | required | Resistance. |
 | `--unit` | str | "Ohm" | Resistance unit. |
 
 ### ds export-touchstone
@@ -535,8 +535,8 @@ Chamfer picked edges of a solid with a constant depth and angle.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
-| `--depth` | number or expression | required | Chamfer depth in project length units. |
-| `--angle-deg` | number or expression | 45 | Chamfer angle in degrees (default 45). |
+| `--depth` | expression | required | Chamfer depth in project length units. |
+| `--angle-deg` | expression | 45 | Chamfer angle in degrees (default 45). |
 | `--swap-sides` | bool | false | Apply the chamfer to the opposite side of the edges (CST 'switch'). |
 | `--face` | str | required | Reference face: 'component:solid:face_id' or 'component:solid@x,y,z'. |
 | `--edges` | list[str] | required | Edges to chamfer: 'component:solid@x,y,z' or 'component:solid:edge_id:vertex_id'. |
@@ -550,12 +550,12 @@ Create a 2D arc curve item on the active working plane.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Arc curve name. |
 | `--curve-container` | str | "Curves" | Curve container name. |
-| `--center-x` | number or expression | 0 | Center X on the working plane. |
-| `--center-y` | number or expression | 0 | Center Y on the working plane. |
-| `--x1` | number or expression | required | Start point X on the working plane. |
-| `--y1` | number or expression | required | Start point Y on the working plane. |
-| `--x2` | number or expression | required | End point X on the working plane. |
-| `--y2` | number or expression | required | End point Y on the working plane. |
+| `--center-x` | expression | 0 | Center X on the working plane. |
+| `--center-y` | expression | 0 | Center Y on the working plane. |
+| `--x1` | expression | required | Start point X on the working plane. |
+| `--y1` | expression | required | Start point Y on the working plane. |
+| `--x2` | expression | required | End point X on the working plane. |
+| `--y2` | expression | required | End point Y on the working plane. |
 | `--orientation` | choice: clockwise, counterclockwise | "counterclockwise" | Arc direction from start to end point. |
 
 ### geometry create brick
@@ -568,12 +568,12 @@ Create a rectangular brick with parameter-expression capable bounds.
 | `--name` | str | required | Solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--x-min` | number or expression | required | X range minimum. |
-| `--x-max` | number or expression | required | X range maximum. |
-| `--y-min` | number or expression | required | Y range minimum. |
-| `--y-max` | number or expression | required | Y range maximum. |
-| `--z-min` | number or expression | required | Z range minimum. |
-| `--z-max` | number or expression | required | Z range maximum. |
+| `--x-min` | expression | required | X range minimum. |
+| `--x-max` | expression | required | X range maximum. |
+| `--y-min` | expression | required | Y range minimum. |
+| `--y-max` | expression | required | Y range maximum. |
+| `--z-min` | expression | required | Z range minimum. |
+| `--z-max` | expression | required | Z range maximum. |
 
 ### geometry create circle
 
@@ -584,9 +584,9 @@ Create a 2D circle curve item on the active working plane.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Circle curve name. |
 | `--curve-container` | str | "Curves" | Curve container name. |
-| `--radius` | number or expression | required | Circle radius on the working plane. |
-| `--center-x` | number or expression | 0 | Center X on the working plane. |
-| `--center-y` | number or expression | 0 | Center Y on the working plane. |
+| `--radius` | expression | required | Circle radius on the working plane. |
+| `--center-x` | expression | 0 | Center X on the working plane. |
+| `--center-y` | expression | 0 | Center Y on the working plane. |
 | `--segments` | int | 0 | Segments (0 = smooth, or >= 3). |
 
 ### geometry create component
@@ -609,13 +609,13 @@ Create a cone or truncated cone.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--axis` | choice: x, y, z | required | Cone axis. |
-| `--bottom-radius` | number or expression | required | Radius at the bottom. |
-| `--top-radius` | number or expression | required | Radius at the top (0 for a pointed cone). |
-| `--range-min` | number or expression | required | Axis range minimum. |
-| `--range-max` | number or expression | required | Axis range maximum. |
-| `--center-x` | number or expression | 0 | Center X coordinate. |
-| `--center-y` | number or expression | 0 | Center Y coordinate. |
-| `--center-z` | number or expression | 0 | Center Z coordinate. |
+| `--bottom-radius` | expression | required | Radius at the bottom. |
+| `--top-radius` | expression | required | Radius at the top (0 for a pointed cone). |
+| `--range-min` | expression | required | Axis range minimum. |
+| `--range-max` | expression | required | Axis range maximum. |
+| `--center-x` | expression | 0 | Center X coordinate. |
+| `--center-y` | expression | 0 | Center Y coordinate. |
+| `--center-z` | expression | 0 | Center Z coordinate. |
 | `--segments` | int | 0 | Number of segments (0 = automatic). |
 
 ### geometry create curve
@@ -630,8 +630,8 @@ Define an analytical curve using parametric equations.
 | `--law-x` | str | required | X law as an expression of t. |
 | `--law-y` | str | required | Y law as an expression of t. |
 | `--law-z` | str | required | Z law as an expression of t. |
-| `--param-start` | number or expression | required | Parameter t start. |
-| `--param-end` | number or expression | required | Parameter t end. |
+| `--param-start` | expression | required | Parameter t start. |
+| `--param-end` | expression | required | Parameter t end. |
 
 ### geometry create cylinder
 
@@ -644,13 +644,13 @@ Create a cylinder along an axis with optional inner radius.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--axis` | choice: x, y, z | required | Cylinder axis. |
-| `--outer-radius` | number or expression | required | Outer radius. |
-| `--inner-radius` | number or expression | 0 | Inner radius (0 for a solid cylinder). |
-| `--range-min` | number or expression | required | Axis range minimum. |
-| `--range-max` | number or expression | required | Axis range maximum. |
-| `--center-x` | number or expression | 0 | Center X coordinate. |
-| `--center-y` | number or expression | 0 | Center Y coordinate. |
-| `--center-z` | number or expression | 0 | Center Z coordinate. |
+| `--outer-radius` | expression | required | Outer radius. |
+| `--inner-radius` | expression | 0 | Inner radius (0 for a solid cylinder). |
+| `--range-min` | expression | required | Axis range minimum. |
+| `--range-max` | expression | required | Axis range maximum. |
+| `--center-x` | expression | 0 | Center X coordinate. |
+| `--center-y` | expression | 0 | Center Y coordinate. |
+| `--center-z` | expression | 0 | Center Z coordinate. |
 | `--segments` | int | 0 | Number of segments (0 = automatic). |
 
 ### geometry create ecylinder
@@ -664,13 +664,13 @@ Create an elliptical cylinder.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--axis` | choice: x, y, z | required | Cylinder axis. |
-| `--x-radius` | number or expression | required | Semi-axis length along X. |
-| `--y-radius` | number or expression | required | Semi-axis length along Y. |
-| `--range-min` | number or expression | required | Axis range minimum. |
-| `--range-max` | number or expression | required | Axis range maximum. |
-| `--center-x` | number or expression | 0 | Center X coordinate. |
-| `--center-y` | number or expression | 0 | Center Y coordinate. |
-| `--center-z` | number or expression | 0 | Center Z coordinate. |
+| `--x-radius` | expression | required | Semi-axis length along X. |
+| `--y-radius` | expression | required | Semi-axis length along Y. |
+| `--range-min` | expression | required | Axis range minimum. |
+| `--range-max` | expression | required | Axis range maximum. |
+| `--center-x` | expression | 0 | Center X coordinate. |
+| `--center-y` | expression | 0 | Center Y coordinate. |
+| `--center-z` | expression | 0 | Center Z coordinate. |
 
 ### geometry create edge-curve
 
@@ -692,10 +692,10 @@ Create a 2D ellipse curve item on the active working plane.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Ellipse curve name. |
 | `--curve-container` | str | "Curves" | Curve container name. |
-| `--x-radius` | number or expression | required | Radius in the X direction. |
-| `--y-radius` | number or expression | required | Radius in the Y direction. |
-| `--center-x` | number or expression | 0 | Center X on the working plane. |
-| `--center-y` | number or expression | 0 | Center Y on the working plane. |
+| `--x-radius` | expression | required | Radius in the X direction. |
+| `--y-radius` | expression | required | Radius in the Y direction. |
+| `--center-x` | expression | 0 | Center X on the working plane. |
+| `--center-y` | expression | 0 | Center Y on the working plane. |
 | `--segments` | int | 0 | Segments (0 = smooth, or >= 3). |
 
 ### geometry create extrude
@@ -710,14 +710,14 @@ Extrude a 2D profile polygon or picked faces into a 3D solid.
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [x, y] coordinate pairs (profile mode). |
 | `--faces` | list[str] | `[]` | Faces to extrude: 'component:solid:face_id' or 'component:solid@x,y,z' (faces mode) |
-| `--height` | number or expression | - | Extrusion height. |
+| `--height` | expression | - | Extrusion height. |
 | `--axis` | choice: x, y, z | "z" | Extrusion axis (profile plane normal). |
-| `--x-offset` | number or expression | 0 | Base-plane position on X (only for axis='x'). |
-| `--y-offset` | number or expression | 0 | Base-plane position on Y (only for axis='y'). |
-| `--z-offset` | number or expression | 0 | Base-plane position on Z (only for axis='z'). |
+| `--x-offset` | expression | 0 | Base-plane position on X (only for axis='x'). |
+| `--y-offset` | expression | 0 | Base-plane position on Y (only for axis='y'). |
+| `--z-offset` | expression | 0 | Base-plane position on Z (only for axis='z'). |
 | `--holes` | JSON array | `[]` | Optional hole polygons, extruded and subtracted. |
-| `--twist` | number or expression | 0 | Twist angle in degrees around the extrusion direction. |
-| `--taper` | number or expression | 0 | Taper: enlargement of the extruded profile during extrusion. |
+| `--twist` | expression | 0 | Twist angle in degrees around the extrusion direction. |
+| `--taper` | expression | 0 | Taper: enlargement of the extruded profile during extrusion. |
 | `--delete-base-face` | bool | false | Delete the base face solid after extrusion (faces mode). |
 | `--clear-picked-face` | bool | true | Clear the picked faces after extrusion (faces mode). |
 
@@ -742,11 +742,11 @@ Create a horn segment from an outer and inner cone (cone subtraction).
 | `--name` | str | required | Horn segment solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--bottom-radius` | number or expression | required | Inner bottom radius. |
-| `--top-radius` | number or expression | required | Inner top radius. |
-| `--range-min` | number or expression | required | Horn Z range minimum. |
-| `--range-max` | number or expression | required | Horn Z range maximum. |
-| `--wall-thickness` | number or expression | 5.0 | Cone wall thickness. |
+| `--bottom-radius` | expression | required | Inner bottom radius. |
+| `--top-radius` | expression | required | Inner top radius. |
+| `--range-min` | expression | required | Horn Z range minimum. |
+| `--range-max` | expression | required | Horn Z range maximum. |
+| `--wall-thickness` | expression | 5.0 | Cone wall thickness. |
 
 ### geometry create line
 
@@ -757,10 +757,10 @@ Create a 2D line curve item on the active working plane.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Line curve name. |
 | `--curve-container` | str | "Curves" | Curve container name. |
-| `--x1` | number or expression | required | Start point X on the working plane. |
-| `--y1` | number or expression | required | Start point Y on the working plane. |
-| `--x2` | number or expression | required | End point X on the working plane. |
-| `--y2` | number or expression | required | End point Y on the working plane. |
+| `--x1` | expression | required | Start point X on the working plane. |
+| `--y1` | expression | required | Start point Y on the working plane. |
+| `--x2` | expression | required | End point X on the working plane. |
+| `--y2` | expression | required | End point Y on the working plane. |
 
 ### geometry create loft
 
@@ -773,17 +773,17 @@ Loft between two profiles; --mode selects loft or hollow.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--mode` | choice: loft, hollow | "loft" | 'loft' for a solid loft, 'hollow' for a hollow wall. |
-| `--x-min-start` | number or expression | required | Profile 1 X range minimum. |
-| `--x-max-start` | number or expression | required | Profile 1 X range maximum. |
-| `--y-min-start` | number or expression | required | Profile 1 Y range minimum. |
-| `--y-max-start` | number or expression | required | Profile 1 Y range maximum. |
-| `--z-start` | number or expression | required | Profile 1 Z position. |
-| `--x-min-end` | number or expression | required | Profile 2 X range minimum. |
-| `--x-max-end` | number or expression | required | Profile 2 X range maximum. |
-| `--y-min-end` | number or expression | required | Profile 2 Y range minimum. |
-| `--y-max-end` | number or expression | required | Profile 2 Y range maximum. |
-| `--z-end` | number or expression | required | Profile 2 Z position. |
-| `--wall-thickness` | number or expression | 2.0 | Wall thickness (mode='hollow' only). |
+| `--x-min-start` | expression | required | Profile 1 X range minimum. |
+| `--x-max-start` | expression | required | Profile 1 X range maximum. |
+| `--y-min-start` | expression | required | Profile 1 Y range minimum. |
+| `--y-max-start` | expression | required | Profile 1 Y range maximum. |
+| `--z-start` | expression | required | Profile 1 Z position. |
+| `--x-min-end` | expression | required | Profile 2 X range minimum. |
+| `--x-max-end` | expression | required | Profile 2 X range maximum. |
+| `--y-min-end` | expression | required | Profile 2 Y range minimum. |
+| `--y-max-end` | expression | required | Profile 2 Y range maximum. |
+| `--z-end` | expression | required | Profile 2 Z position. |
+| `--wall-thickness` | expression | 2.0 | Wall thickness (mode='hollow' only). |
 | `--tangency` | int | 0 | Loft tangency. |
 | `--minimize-twist` | bool | true | Minimize twist between profiles. |
 
@@ -807,10 +807,10 @@ Create a 2D rectangle on a curve in the CST project.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Rectangle name. |
 | `--curve-container` | str | "Curves" | Curve container name. |
-| `--x-min` | number or expression | required | X range minimum. |
-| `--x-max` | number or expression | required | X range maximum. |
-| `--y-min` | number or expression | required | Y range minimum. |
-| `--y-max` | number or expression | required | Y range maximum. |
+| `--x-min` | expression | required | X range minimum. |
+| `--x-max` | expression | required | X range maximum. |
+| `--y-min` | expression | required | Y range minimum. |
+| `--y-max` | expression | required | Y range maximum. |
 
 ### geometry create rotate
 
@@ -824,14 +824,14 @@ Create a solid by rotating a 2D profile polygon or a picked face around an axis.
 | `--material` | str | "PEC" | Material name. |
 | `--points` | JSON array | `[]` | Profile polygon as [u, v] coordinate pairs in the rotation plane (profile mode): u along the radial vector, v along the rotation axis. |
 | `--face` | str | - | Face to rotate: 'component:solid:face_id' or 'component:solid@x,y,z' (faces mode) |
-| `--angle` | number or expression | required | Rotation angle in degrees. |
+| `--angle` | expression | required | Rotation angle in degrees. |
 | `--axis` | choice: x, y, z | "z" | Rotation axis direction, through the origin point. |
-| `--origin-x` | number or expression | 0 | Rotation origin / axis point X. |
-| `--origin-y` | number or expression | 0 | Rotation origin / axis point Y. |
-| `--origin-z` | number or expression | 0 | Rotation origin / axis point Z. |
-| `--start-angle` | number or expression | 0 | Start angle in degrees (profile mode only). |
-| `--height` | number or expression | 0 | Helix height along the rotation axis (0 = flat rotation). |
-| `--radius-ratio` | number or expression | 1.0 | Radius ratio after 360 degrees (1.0 = constant radius). |
+| `--origin-x` | expression | 0 | Rotation origin / axis point X. |
+| `--origin-y` | expression | 0 | Rotation origin / axis point Y. |
+| `--origin-z` | expression | 0 | Rotation origin / axis point Z. |
+| `--start-angle` | expression | 0 | Start angle in degrees (profile mode only). |
+| `--height` | expression | 0 | Helix height along the rotation axis (0 = flat rotation). |
+| `--radius-ratio` | expression | 1.0 | Radius ratio after 360 degrees (1.0 = constant radius). |
 | `--steps` | int | 0 | NSteps: 0 = analytical shape, >0 = segmented approximation. |
 | `--segmented-profile` | bool | false | Rotate using the defined number of segments. |
 | `--split-closed-edges` | bool | true | Split edges of the rotated base face to limit spline complexity. |
@@ -850,10 +850,10 @@ Create a sphere.
 | `--name` | str | required | Solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--radius` | number or expression | required | Sphere radius. |
-| `--center-x` | number or expression | 0 | Center X coordinate. |
-| `--center-y` | number or expression | 0 | Center Y coordinate. |
-| `--center-z` | number or expression | 0 | Center Z coordinate. |
+| `--radius` | expression | required | Sphere radius. |
+| `--center-x` | expression | 0 | Center X coordinate. |
+| `--center-y` | expression | 0 | Center Y coordinate. |
+| `--center-z` | expression | 0 | Center Z coordinate. |
 | `--segments` | int | 0 | Number of segments (0 = automatic). |
 
 ### geometry create spline
@@ -878,11 +878,11 @@ Create a torus.
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
 | `--axis` | choice: x, y, z | required | Torus axis. |
-| `--outer-radius` | number or expression | required | Major radius (center to tube center). |
-| `--inner-radius` | number or expression | required | Minor radius (tube radius). |
-| `--center-x` | number or expression | 0 | Center X coordinate. |
-| `--center-y` | number or expression | 0 | Center Y coordinate. |
-| `--center-z` | number or expression | 0 | Center Z coordinate. |
+| `--outer-radius` | expression | required | Major radius (center to tube center). |
+| `--inner-radius` | expression | required | Minor radius (tube radius). |
+| `--center-x` | expression | 0 | Center X coordinate. |
+| `--center-y` | expression | 0 | Center Y coordinate. |
+| `--center-z` | expression | 0 | Center Z coordinate. |
 
 ### geometry create wire
 
@@ -894,13 +894,13 @@ Create a bond wire / straight wire between two points.
 | `--name` | str | required | Solid name. |
 | `--component` | str | "component1" | Component name. |
 | `--material` | str | "PEC" | Material name. |
-| `--radius` | number or expression | required | Wire radius. |
-| `--start-x` | number or expression | required | Start point X. |
-| `--start-y` | number or expression | required | Start point Y. |
-| `--start-z` | number or expression | required | Start point Z. |
-| `--end-x` | number or expression | required | End point X. |
-| `--end-y` | number or expression | required | End point Y. |
-| `--end-z` | number or expression | required | End point Z. |
+| `--radius` | expression | required | Wire radius. |
+| `--start-x` | expression | required | Start point X. |
+| `--start-y` | expression | required | Start point Y. |
+| `--start-z` | expression | required | Start point Z. |
+| `--end-x` | expression | required | End point X. |
+| `--end-y` | expression | required | End point Y. |
+| `--end-z` | expression | required | End point Z. |
 
 ### geometry delete
 
@@ -931,7 +931,7 @@ Round picked edges of a solid with a constant-radius fillet.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
-| `--radius` | number or expression | required | Fillet radius in project length units. |
+| `--radius` | expression | required | Fillet radius in project length units. |
 | `--edges` | list[str] | required | Edges to fillet: 'component:solid@x,y,z' or 'component:solid:edge_id:vertex_id'. |
 
 ### geometry import
@@ -1043,7 +1043,7 @@ Thicken a sheet body into a solid.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Sheet body reference 'component:solid'. |
-| `--thickness` | number or expression | required | Thickness in project length units. |
+| `--thickness` | expression | required | Thickness in project length units. |
 | `--side` | choice: inside, outside, centered | "centered" | Thickening direction relative to the sheet surface. |
 | `--clear-picks` | bool | true | Clear picks after thickening. |
 
@@ -1056,9 +1056,9 @@ Mirror a solid across a plane, optionally about a center point.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
 | `--plane` | choice: xy, xz, yz | required | Mirror plane. |
-| `--center-x` | number or expression | 0 | Mirror plane center X. |
-| `--center-y` | number or expression | 0 | Mirror plane center Y. |
-| `--center-z` | number or expression | 0 | Mirror plane center Z. |
+| `--center-x` | expression | 0 | Mirror plane center X. |
+| `--center-y` | expression | 0 | Mirror plane center Y. |
+| `--center-z` | expression | 0 | Mirror plane center Z. |
 | `--copy` | bool | false | Keep the original and mirror a copy. |
 
 ### geometry transform mirror-curve
@@ -1069,12 +1069,12 @@ Mirror a curve.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--curve` | str | required | Curve reference. |
-| `--center-x` | number or expression | 0 | Mirror plane center X. |
-| `--center-y` | number or expression | 0 | Mirror plane center Y. |
-| `--center-z` | number or expression | 0 | Mirror plane center Z. |
-| `--plane-normal-x` | number or expression | 0 | Mirror plane normal X. |
-| `--plane-normal-y` | number or expression | 1 | Mirror plane normal Y. |
-| `--plane-normal-z` | number or expression | 0 | Mirror plane normal Z. |
+| `--center-x` | expression | 0 | Mirror plane center X. |
+| `--center-y` | expression | 0 | Mirror plane center Y. |
+| `--center-z` | expression | 0 | Mirror plane center Z. |
+| `--plane-normal-x` | expression | 0 | Mirror plane normal X. |
+| `--plane-normal-y` | expression | 1 | Mirror plane normal Y. |
+| `--plane-normal-z` | expression | 0 | Mirror plane normal Z. |
 | `--multiple-objects` | bool | true | Apply to multiple objects. |
 | `--group-objects` | bool | false | Group transformed objects. |
 
@@ -1086,11 +1086,11 @@ Rotate a solid around an axis, optionally about a center point.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
-| `--angle-deg` | number or expression | required | Rotation angle in degrees. |
+| `--angle-deg` | expression | required | Rotation angle in degrees. |
 | `--axis` | choice: x, y, z | required | Rotation axis. |
-| `--center-x` | number or expression | 0 | Rotation center X. |
-| `--center-y` | number or expression | 0 | Rotation center Y. |
-| `--center-z` | number or expression | 0 | Rotation center Z. |
+| `--center-x` | expression | 0 | Rotation center X. |
+| `--center-y` | expression | 0 | Rotation center Y. |
+| `--center-z` | expression | 0 | Rotation center Z. |
 | `--copy` | bool | false | Keep the original and rotate a copy. |
 
 ### geometry transform scale
@@ -1101,12 +1101,12 @@ Scale a solid by independent factors along each axis.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
-| `--scale-x` | number or expression | 1.0 | Scale factor along X. |
-| `--scale-y` | number or expression | 1.0 | Scale factor along Y. |
-| `--scale-z` | number or expression | 1.0 | Scale factor along Z. |
-| `--center-x` | number or expression | 0 | Scale center X. |
-| `--center-y` | number or expression | 0 | Scale center Y. |
-| `--center-z` | number or expression | 0 | Scale center Z. |
+| `--scale-x` | expression | 1.0 | Scale factor along X. |
+| `--scale-y` | expression | 1.0 | Scale factor along Y. |
+| `--scale-z` | expression | 1.0 | Scale factor along Z. |
+| `--center-x` | expression | 0 | Scale center X. |
+| `--center-y` | expression | 0 | Scale center Y. |
+| `--center-z` | expression | 0 | Scale center Z. |
 | `--copy` | bool | false | Keep the original and scale a copy. |
 
 ### geometry transform translate
@@ -1117,9 +1117,9 @@ Translate a solid by a displacement vector, optionally as a copy.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--solid` | str | required | Solid reference 'component:solid'. |
-| `--dx` | number or expression | required | Displacement along X. |
-| `--dy` | number or expression | required | Displacement along Y. |
-| `--dz` | number or expression | required | Displacement along Z. |
+| `--dx` | expression | required | Displacement along X. |
+| `--dy` | expression | required | Displacement along Y. |
+| `--dz` | expression | required | Displacement along Z. |
 | `--copy` | bool | false | Keep the original and translate a copy. |
 
 ### geometry union
@@ -1142,9 +1142,9 @@ Validate solids: reject sheets/hybrids/zero volume and optionally cell overflow/
 | `--solid` | str | - | Optional solid reference 'component:solid'; omit to validate all solids. |
 | `--component` | str | - | Optional component filter (case-insensitive). |
 | `--check-intersections` | bool | false | Also run CST's intersection check for solid overlaps. |
-| `--ds1` | number or expression | - | Unit cell lattice length S1 (x). |
-| `--ds2` | number or expression | - | Unit cell lattice length S2 (y'). |
-| `--angle-deg` | number or expression | - | Unit cell grid angle in degrees. |
+| `--ds1` | expression | - | Unit cell lattice length S1 (x). |
+| `--ds2` | expression | - | Unit cell lattice length S2 (y'). |
+| `--angle-deg` | expression | - | Unit cell grid angle in degrees. |
 
 ## material
 
@@ -1303,9 +1303,9 @@ Add a fixed mesh point at given coordinates.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--x` | number or expression | required | Fixed point X coordinate. |
-| `--y` | number or expression | required | Fixed point Y coordinate. |
-| `--z` | number or expression | required | Fixed point Z coordinate. |
+| `--x` | expression | required | Fixed point X coordinate. |
+| `--y` | expression | required | Fixed point Y coordinate. |
+| `--z` | expression | required | Fixed point Z coordinate. |
 
 ### mesh fpbavoid
 
@@ -1400,15 +1400,15 @@ Set a farfield monitor over a frequency range.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--f-min` | number or expression | required | Minimum frequency. |
-| `--f-max` | number or expression | required | Maximum frequency. |
-| `--step` | number or expression | 1 | Frequency step. |
-| `--subvolume-x-min` | number or expression | -105 | Subvolume X minimum. |
-| `--subvolume-x-max` | number or expression | 105 | Subvolume X maximum. |
-| `--subvolume-y-min` | number or expression | -105 | Subvolume Y minimum. |
-| `--subvolume-y-max` | number or expression | 105 | Subvolume Y maximum. |
-| `--subvolume-z-min` | number or expression | 0 | Subvolume Z minimum. |
-| `--subvolume-z-max` | number or expression | 445 | Subvolume Z maximum. |
+| `--f-min` | expression | required | Minimum frequency. |
+| `--f-max` | expression | required | Maximum frequency. |
+| `--step` | expression | 1 | Frequency step. |
+| `--subvolume-x-min` | expression | -105 | Subvolume X minimum. |
+| `--subvolume-x-max` | expression | 105 | Subvolume X maximum. |
+| `--subvolume-y-min` | expression | -105 | Subvolume Y minimum. |
+| `--subvolume-y-max` | expression | 105 | Subvolume Y maximum. |
+| `--subvolume-z-min` | expression | 0 | Subvolume Z minimum. |
+| `--subvolume-z-max` | expression | 445 | Subvolume Z maximum. |
 | `--compute-nearfield` | bool | true | Compute nearfield. |
 
 ### monitor create field
@@ -1419,9 +1419,9 @@ Create an E-field or H-field monitor over a frequency range.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--quantity` | choice: E, H | required | Field quantity to monitor. |
-| `--f-min` | number or expression | required | Minimum frequency. |
-| `--f-max` | number or expression | required | Maximum frequency. |
-| `--step` | number or expression | 1.0 | Frequency step (when num_samples is not given). |
+| `--f-min` | expression | required | Minimum frequency. |
+| `--f-max` | expression | required | Maximum frequency. |
+| `--step` | expression | 1.0 | Frequency step (when num_samples is not given). |
 | `--num-samples` | int | - | Fixed number of frequency samples. |
 
 ### monitor delete
@@ -1458,9 +1458,9 @@ Set a field probe at a specified position.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--quantity` | choice: E, H | required | Field quantity to probe. |
-| `--x` | number or expression | required | Probe X position. |
-| `--y` | number or expression | required | Probe Y position. |
-| `--z` | number or expression | required | Probe Z position. |
+| `--x` | expression | required | Probe X position. |
+| `--y` | expression | required | Probe Y position. |
+| `--z` | expression | required | Probe Z position. |
 
 ## parameter
 
@@ -1508,7 +1508,7 @@ Set or create one design parameter; the value may be a numeric expression.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Parameter name. |
-| `--value` | number or expression | required | Parameter value (number or expression). |
+| `--value` | expression | required | Parameter value. |
 
 ### parameter set-batch
 
@@ -1543,9 +1543,9 @@ Add an edge, face or point to the CST selection.
 | `--solid` | str | - | Solid reference 'component:solid' (id mode only). |
 | `--id` | int | - | Edge or face id (id mode). |
 | `--vertex` | int | - | Start vertex id (edge id mode only). |
-| `--x` | number or expression | - | Global X coordinate (type='point' only). |
-| `--y` | number or expression | - | Global Y coordinate (type='point' only). |
-| `--z` | number or expression | - | Global Z coordinate (type='point' only). |
+| `--x` | expression | - | Global X coordinate (type='point' only). |
+| `--y` | expression | - | Global Y coordinate (type='point' only). |
+| `--z` | expression | - | Global Z coordinate (type='point' only). |
 | `--clear` | bool | false | Clear existing picks before adding this one. |
 
 ### pick clear
@@ -1605,12 +1605,12 @@ Add a discrete (lumped) port between two points.
 | `--radius` | float | 0.01 | Discrete port radius. |
 | `--invert-direction` | bool | false | Reverse the orientation of the port. |
 | `--local-coordinates` | bool | false | Use local coordinates. |
-| `--x1` | number or expression | required | Start point X. |
-| `--y1` | number or expression | required | Start point Y. |
-| `--z1` | number or expression | required | Start point Z. |
-| `--x2` | number or expression | required | End point X. |
-| `--y2` | number or expression | required | End point Y. |
-| `--z2` | number or expression | required | End point Z. |
+| `--x1` | expression | required | Start point X. |
+| `--y1` | expression | required | Start point Y. |
+| `--z1` | expression | required | Start point Z. |
+| `--x2` | expression | required | End point X. |
+| `--y2` | expression | required | End point Y. |
+| `--z2` | expression | required | End point Z. |
 
 ### port create discrete-face
 
@@ -1654,13 +1654,13 @@ Add a lumped R, L, C, or RLC element between two points.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--name` | str | required | Lumped element name. |
 | `--element-type` | choice: r, l, c, rlc_serial, rlc_parallel | required | Element type. |
-| `--value` | number or expression | required | Element value (R, L, C or R part of an RLC element). |
-| `--x1` | number or expression | required | Start point X. |
-| `--y1` | number or expression | required | Start point Y. |
-| `--z1` | number or expression | required | Start point Z. |
-| `--x2` | number or expression | required | End point X. |
-| `--y2` | number or expression | required | End point Y. |
-| `--z2` | number or expression | required | End point Z. |
+| `--value` | expression | required | Element value (R, L, C or R part of an RLC element). |
+| `--x1` | expression | required | Start point X. |
+| `--y1` | expression | required | Start point Y. |
+| `--z1` | expression | required | Start point Z. |
+| `--x2` | expression | required | End point X. |
+| `--y2` | expression | required | End point Y. |
+| `--z2` | expression | required | End point Z. |
 
 ### port create plane-wave
 
@@ -1685,12 +1685,12 @@ Define a waveguide port on a boundary face.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--port-number` | int | required | Port number. |
 | `--orientation` | choice: xmin, xmax, ymin, ymax, zmin, zmax | required | Port orientation face. |
-| `--x-min` | number or expression | required | X range minimum. |
-| `--x-max` | number or expression | required | X range maximum. |
-| `--y-min` | number or expression | required | Y range minimum. |
-| `--y-max` | number or expression | required | Y range maximum. |
-| `--z-min` | number or expression | required | Z range minimum. |
-| `--z-max` | number or expression | required | Z range maximum. |
+| `--x-min` | expression | required | X range minimum. |
+| `--x-max` | expression | required | X range maximum. |
+| `--y-min` | expression | required | Y range minimum. |
+| `--y-max` | expression | required | Y range maximum. |
+| `--z-min` | expression | required | Z range minimum. |
+| `--z-max` | expression | required | Z range maximum. |
 | `--num-modes` | int | 1 | Number of modes. |
 | `--coordinates` | choice: free, full, picks | "free" | Port coordinates mode. |
 
@@ -1813,8 +1813,8 @@ Set the simulation frequency range.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--f-min` | number or expression | required | Minimum frequency. |
-| `--f-max` | number or expression | required | Maximum frequency. |
+| `--f-min` | expression | required | Minimum frequency. |
+| `--f-max` | expression | required | Maximum frequency. |
 
 ### project info
 
@@ -1969,8 +1969,8 @@ Export a result item.
 | `--parameter-type` | choice: S, Y, Z | "S" | Parameter type (touchstone). |
 | `--touchstone-format` | choice: RI, MA, DB | "RI" | Touchstone data format (touchstone). |
 | `--frequency-range` | choice: full, limited | "full" | Frequency range (touchstone): full, or limited (requires f_min/f_max). |
-| `--f-min` | number or expression | - | Lower frequency limit for frequency_range='limited'. |
-| `--f-max` | number or expression | - | Upper frequency limit for frequency_range='limited'. |
+| `--f-min` | expression | - | Lower frequency limit for frequency_range='limited'. |
+| `--f-max` | expression | - | Upper frequency limit for frequency_range='limited'. |
 | `--renormalize` | bool | false | Renormalize to the impedance (touchstone). |
 | `--use-ar-results` | bool | false | Use AR results (touchstone). |
 | `--num-samples` | int | 0 | Number of samples, 0 = all (touchstone). |
@@ -2285,7 +2285,7 @@ Configure the eigenmode solver.
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--num-modes` | int | 5 | Number of modes. |
 | `--accuracy` | float | 1e-06 | Solver accuracy. |
-| `--f-min` | number or expression | 0 | Minimum frequency. |
+| `--f-min` | expression | 0 | Minimum frequency. |
 
 ### solver eigenmode-advanced
 
@@ -2295,7 +2295,7 @@ Configure advanced eigenmode settings for higher-order modes.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--num-modes` | int | 5 | Number of modes. |
-| `--frequency-estimate-ghz` | number or expression | - | Optional target frequency estimate. |
+| `--frequency-estimate-ghz` | expression | - | Optional target frequency estimate. |
 | `--accuracy` | float | 1e-06 | Solver accuracy. |
 | `--solver-order` | int | 1 | Solver order (1-3). |
 
@@ -2307,8 +2307,8 @@ Configure the frequency-domain solver.
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
 | `--accuracy` | float | 1e-06 | Solver accuracy. |
-| `--f-min` | number or expression | 0 | Minimum frequency. |
-| `--f-max` | number or expression | required | Maximum frequency. |
+| `--f-min` | expression | 0 | Minimum frequency. |
+| `--f-max` | expression | required | Maximum frequency. |
 | `--num-samples` | int | 1001 | Number of frequency samples. |
 | `--sweep-type` | choice: interpolated, discrete, general_purpose | "interpolated" | Frequency sweep type. |
 | `--mesh-type` | choice: tetrahedral, hexahedral | "tetrahedral" | Mesh type used by the frequency-domain solver. |
@@ -2350,8 +2350,8 @@ Configure the planar multilayer solver.
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--project-path` | str | required | Path to the target .cst project. |
-| `--f-min` | number or expression | 0 | Minimum frequency. |
-| `--f-max` | number or expression | required | Maximum frequency. |
+| `--f-min` | expression | 0 | Minimum frequency. |
+| `--f-max` | expression | required | Maximum frequency. |
 | `--num-samples` | int | 501 | Number of frequency samples. |
 | `--sweep-type` | choice: interpolated, discrete | "interpolated" | Frequency sweep type. |
 

@@ -12,16 +12,39 @@ def _vba_string(value: Any, field: str = "value") -> str:
     return vba_string_literal(str(value), field)
 
 
+COMPONENT_TYPES = {
+    "block": "Block",
+    "probe": "Probe",
+    "externalport": "Externalport",
+}
+
+
+def canonical_component_type(value: Any) -> str:
+    text = str(value).strip()
+    try:
+        return COMPONENT_TYPES[text.lower()]
+    except KeyError:
+        allowed = ", ".join(COMPONENT_TYPES.values())
+        raise ValueError(
+            f"component_type must be one of: {allowed} (got {value!r})"
+        ) from None
+
+
 @dataclass(frozen=True)
 class SchematicEndpoint:
     component_type: str
     name: str
     port_index: int
 
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "component_type", canonical_component_type(self.component_type)
+        )
+
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> "SchematicEndpoint":
         return cls(
-            component_type=str(value.get("component_type", "BLOCK")),
+            component_type=str(value.get("component_type", "Block")),
             name=str(value["name"]),
             port_index=int(value.get("port_index", 0)),
         )
@@ -249,7 +272,7 @@ class CSTSchematicVBA:
         for index, endpoint in enumerate(endpoints):
             lines.extend(
                 [
-                    f"{variable_name}({index}, 0) = {_vba_string(endpoint.component_type.upper(), 'component_type')}",
+                    f"{variable_name}({index}, 0) = {_vba_string(endpoint.component_type, 'component_type')}",
                     f"{variable_name}({index}, 1) = {_vba_string(endpoint.name, 'name')}",
                     f"{variable_name}({index}, 2) = {int(endpoint.port_index)}",
                 ]

@@ -317,8 +317,10 @@ cst-cli project create --project-path D:/work/filter.cst --project-type ds
 cst-cli ds create resistor --project-path D:/work/filter.cst --name R1 --resistance 50
 cst-cli ds create capacitor --project-path D:/work/filter.cst --name C1 --capacitance 1.5
 cst-cli ds create port --project-path D:/work/filter.cst --name P1 --label in
+# External ports are a separate CST component type ("Externalport"); R, L, C, grounds and
+# subcircuit blocks use "Block".
 cst-cli ds connect --project-path D:/work/filter.cst \
-  --endpoints '[{"component_type":"BLOCK","name":"P1","port_index":0},{"component_type":"BLOCK","name":"R1","port_index":0}]' \
+  --endpoints '[{"component_type":"Externalport","name":"P1","port_index":0},{"component_type":"Block","name":"R1","port_index":0}]' \
   --net in
 
 # Import an S-parameter file as a Touchstone block, then wire it with ds connect

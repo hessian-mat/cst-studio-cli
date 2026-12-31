@@ -68,12 +68,26 @@ def _quoted_values(values: tuple[Any, ...]) -> str:
     return ", ".join(vba_dimension(value) for value in values)
 
 
+def _is_single_frequency(f_min: Any, f_max: Any) -> bool:
+    try:
+        return float(f_min) == float(f_max)
+    except (TypeError, ValueError):
+        return f_min == f_max
+
+
+def _frequency_label(value: Any) -> str:
+    try:
+        return f"{float(value):g}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
 @tool(
     path=("monitor", "create", "farfield"),
     description="Set a farfield monitor over a frequency range.",
 )
 def create_farfield(args: FarfieldMonitorInput, ctx: ToolContext) -> dict[str, Any]:
-    code = (
+    builder = (
         VBABuilder("Monitor")
         .call("Reset")
         .set("Domain", "Frequency")
@@ -98,13 +112,17 @@ def create_farfield(args: FarfieldMonitorInput, ctx: ToolContext) -> dict[str, A
         .set("SetSubvolumeInflateWithOffset", "False")
         .set("SetSubvolumeOffsetType", "FractionOfWavelength")
         .set_bool("EnableNearfieldCalculation", args.compute_nearfield)
-        .set_raw(
+    )
+    if _is_single_frequency(args.f_min, args.f_max):
+        builder.set("Name", f"farfield (f={_frequency_label(args.f_min)})")
+        builder.set_raw("MonitorValue", vba_dimension(args.f_min))
+        builder.call("Create")
+    else:
+        builder.set_raw(
             "CreateUsingLinearStep",
             _quoted_values((args.f_min, args.f_max, args.step)),
         )
-        .build()
-    )
-    return add_history(ctx, args.project_path, "Set Farfield Monitor", code)
+    return add_history(ctx, args.project_path, "Set Farfield Monitor", builder.build())
 
 
 @tool(
@@ -112,6 +130,7 @@ def create_farfield(args: FarfieldMonitorInput, ctx: ToolContext) -> dict[str, A
     description="Create an E-field or H-field monitor over a frequency range.",
 )
 def create_field(args: FieldMonitorInput, ctx: ToolContext) -> dict[str, Any]:
+    single_frequency = _is_single_frequency(args.f_min, args.f_max)
     builder = (
         VBABuilder("Monitor")
         .call("Reset")
@@ -119,12 +138,10 @@ def create_field(args: FieldMonitorInput, ctx: ToolContext) -> dict[str, Any]:
         .set("FieldType", f"{args.quantity}field")
         .set("Dimension", "Volume")
     )
-    try:
-        single_frequency = float(args.f_min) == float(args.f_max)
-    except (TypeError, ValueError):
-        single_frequency = args.f_min == args.f_max
     if single_frequency:
+        builder.set("Name", f"{args.quantity.lower()}-field (f={_frequency_label(args.f_min)})")
         builder.set_raw("MonitorValue", vba_dimension(args.f_min))
+        builder.call("Create")
     elif args.num_samples is not None:
         builder.set_raw(
             "CreateUsingLinearSamples",

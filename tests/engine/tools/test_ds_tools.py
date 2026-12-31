@@ -256,9 +256,10 @@ def test_ds_connect_builds_net_vba() -> None:
     )
     code = ex.immediate[0]
     assert "Dim ComponentPorts_in_net(1, 2) As Variant" in code
-    assert 'ComponentPorts_in_net(0, 0) = "BLOCK"' in code
+    assert 'ComponentPorts_in_net(0, 0) = "Block"' in code
     assert 'ComponentPorts_in_net(0, 1) = "R1"' in code
     assert "ComponentPorts_in_net(0, 2) = 0" in code
+    assert 'ComponentPorts_in_net(1, 0) = "Block"' in code
     assert 'ComponentPorts_in_net(1, 2) = 1' in code
     assert '.AddComponentPorts("", ComponentPorts_in_net, True)' in code
     assert '.Rename GeneratedNetName_in_net, "in-net"' in code
@@ -266,6 +267,32 @@ def test_ds_connect_builds_net_vba() -> None:
     model = get_tool("ds connect").input_model
     with pytest.raises(ValidationError):
         model.model_validate({**BASE, "endpoints": [{"name": "R1"}]})
+    with pytest.raises(ValidationError):
+        model.model_validate(
+            {
+                **BASE,
+                "endpoints": [
+                    {"component_type": "ExtPort", "name": "P1"},
+                    {"name": "R1"},
+                ],
+            }
+        )
+
+
+def test_ds_connect_accepts_external_port_component_type() -> None:
+    _, ex = run_tool(
+        "ds connect",
+        {
+            **BASE,
+            "endpoints": [
+                {"component_type": "externalport", "name": "P1", "port_index": 0},
+                {"component_type": "probe", "name": "PR1", "port_index": 0},
+            ],
+        },
+    )
+    code = ex.immediate[0]
+    assert 'ComponentPorts_auto(0, 0) = "Externalport"' in code
+    assert 'ComponentPorts_auto(1, 0) = "Probe"' in code
 
 
 def test_ds_insert_block_validates_and_resolves_path(tmp_path: Path) -> None:

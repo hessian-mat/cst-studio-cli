@@ -3,9 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
-from ..core.schematic import CSTSchematicVBA, SchematicEndpoint
+from ..core.schematic import (
+    CSTSchematicVBA,
+    SchematicEndpoint,
+    canonical_component_type,
+)
 from .helper import execute_now
 from .parameter import ParamName
 from .registry import Dimension, Name, ProjectInput, ToolContext, ToolInput, tool
@@ -62,9 +66,18 @@ class DsCreatePortInput(_PositionedInput):
 
 
 class SchematicEndpointInput(ToolInput):
-    component_type: str = Field(default="BLOCK", min_length=1, description="Component type.")
+    component_type: str = Field(
+        default="Block",
+        min_length=1,
+        description='CST component type: "Block", "Probe" or "Externalport" (case-insensitive).',
+    )
     name: str = Field(min_length=1, description="Component name.")
     port_index: int = Field(default=0, ge=0, description="Port index.")
+
+    @field_validator("component_type", mode="before")
+    @classmethod
+    def _canonical_component_type(cls, value: Any) -> str:
+        return canonical_component_type(value)
 
 
 class DsConnectInput(ProjectInput):

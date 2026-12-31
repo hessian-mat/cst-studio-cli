@@ -22,7 +22,7 @@ class ParameterGetInput(ProjectInput):
 
 class ParameterSetInput(ProjectInput):
     name: ParamName = Field(description="Parameter name.")
-    value: Dimension = Field(description="Parameter value (number or expression).")
+    value: Dimension = Field(description="Parameter value.")
 
 
 class ParameterSetBatchInput(ProjectInput):

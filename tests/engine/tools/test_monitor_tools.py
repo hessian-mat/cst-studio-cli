@@ -69,6 +69,14 @@ def test_monitor_create_farfield_and_field() -> None:
     assert '  .SetSubvolumeOffset "10", "10", "10", "10", "10", "10"' in code
     assert '  .EnableNearfieldCalculation "True"' in code
     assert '  .CreateUsingLinearStep "2", "4", "0.5"' in code
+    assert ".Create " not in code
+
+    _, ex = run("monitor create farfield", {"f_min": 2.4, "f_max": 2.4})
+    code = last_code(ex)
+    assert '  .Name "farfield (f=2.4)"' in code
+    assert '  .MonitorValue "2.4"' in code
+    assert code.endswith('  .Create\nEnd With')
+    assert ".CreateUsingLinearStep" not in code
 
     _, ex = run(
         "monitor create field",
@@ -104,7 +112,9 @@ def test_monitor_create_farfield_and_field() -> None:
         '  .Domain "Frequency"\n'
         '  .FieldType "Efield"\n'
         '  .Dimension "Volume"\n'
+        '  .Name "e-field (f=2)"\n'
         '  .MonitorValue "2"\n'
+        "  .Create\n"
         "End With"
     )
     with pytest.raises(ValidationError):

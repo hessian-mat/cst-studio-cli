@@ -160,7 +160,7 @@ def _type_label(annotation: Any) -> str:
             if label not in names:
                 names.append(label)
         if set(names) == {"int", "float", "str"}:
-            return "number or expression"
+            return "expression"
         return " or ".join(names)
     if isinstance(annotation, type):
         return annotation.__name__
