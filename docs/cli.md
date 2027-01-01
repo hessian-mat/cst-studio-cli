@@ -138,11 +138,7 @@ process. The file is either a JSON array of steps or `{"env": [...], "steps": [.
 - `env` (optional) sets environment variables for the duration of the batch, covering both
   planning (e.g. `CST_PROJECT_PATH` filling an omitted `project_path`) and every step's
   handler/child processes (e.g. `CST_INSTALL_ROOT`, `CST_DISCOVER`, `PATH`). Use a
-  `{name: value}` object (canonical) or a list of `"NAME=VALUE"` strings. Names must match
-  `[A-Za-z_][A-Za-z0-9_]*`, values must be strings, and duplicate names are rejected.
-  Variables are restored when the batch ends (including after a failing step). The
-  applied entries are echoed under `env` (as an object) in the summary and dry-run plan.
-  `env` does not perform `${NAME}` substitution inside step arguments.
+  `{name: value}` object or a list of `"NAME=VALUE"` strings.
 - `tool` accepts a slug (`geometry-create-brick`) or a command path (`geometry create brick`).
 - `args` has the same shape as an `--args-file` object. Each step is validated before the
   first step runs; an unknown tool or invalid step fails immediately.
@@ -188,18 +184,13 @@ by tools that do not emit VBA (for example `docs search`).
 | `CST_HELP_ROOT` | Override the local CST help root directory |
 | `CST_DESIGN_ENVIRONMENT_EXE` | Override the Design Environment executable path |
 
-All `CST_*` variables are read through one pydantic-settings model in
-`src/cst_studio_cli/settings.py`: case-insensitive, empty values ignored, unknown variables
-ignored. `CST_DISCOVER` accepts standard boolean spellings (`0`, `false`, `no`, `off`);
+`CST_DISCOVER` also accepts standard boolean spellings (`0`, `false`, `no`, `off`);
 `CST_FORMAT` and `CST_PROJECT_PATH` treat whitespace-only values as unset.
 
 `CST_PROJECT_PATH` fills `project_path` for tools that require it, where no explicit value
-was given by a flag or `--args-*`; the resolved value appears in `--dry-run` output. It also
-fills `batch` steps that omit `project_path`. Because `project create` takes `project_path`
-too, a bare `cst-cli project create --project-type mws` creates the project at that path
-when the variable is set. Tools whose `project_path` is optional (`python`, `session status`,
-`material list`, `material info`) are not filled and keep explicit opt-in. Relative paths
-resolve against the current directory, exactly like `--project-path`.
+was given by a flag or `--args-*`; the resolved value appears in `--dry-run` output. 
+Tools whose `project_path` is optional (`python`, `session status`, `material list`, 
+`material info`) are not filled and keep explicit opt-in.
 
 ## Discovering commands
 

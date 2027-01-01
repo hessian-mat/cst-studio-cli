@@ -380,12 +380,15 @@ Validate the file first with `--dry-run`:
 
 ```json
 {
+  "env": {
+    "CST_PROJECT_PATH": "D:/work/patch.cst"
+  },
   "steps": [
-    {"tool": "project units", "args": {"project_path": "D:/work/patch.cst", "length": "mm", "frequency": "GHz"}},
-    {"tool": "project frequency", "args": {"project_path": "D:/work/patch.cst", "f_min": 1, "f_max": 10}},
-    {"tool": "parameter set-batch", "args": {"project_path": "D:/work/patch.cst", "names": ["L", "W"], "values": [20, 12]}},
+    {"tool": "project units", "args": {"length": "mm", "frequency": "GHz"}},
+    {"tool": "project frequency", "args": {"f_min": 1, "f_max": 10}},
+    {"tool": "parameter set-batch", "args": {"names": ["L", "W"], "values": [20, 12]}},
     {"tool": "geometry create brick", "args": {
-      "project_path": "D:/work/patch.cst", "name": "patch",
+      "name": "patch",
       "x_min": "-L/2", "x_max": "L/2", "y_min": "-W/2", "y_max": "W/2", "z_min": 0, "z_max": 0.035
     }}
   ]
