@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from .safety import (
@@ -77,6 +78,19 @@ class VBABuilder:
     def set_bool(self, prop: str, value: bool) -> VBABuilder:
         _require_identifier(prop, "property")
         self._with_block.append(f'.{prop} "{vba_bool(value)}"')
+        return self
+
+    def polyline(
+        self, points: Iterable[tuple[Any, Any]], *, close: bool = False
+    ) -> VBABuilder:
+        items = list(points)
+        if not items:
+            raise VbaValidationError("polyline requires at least one point")
+        self.set_double("Point", *items[0])
+        for point in items[1:]:
+            self.set_double("LineTo", *point)
+        if close:
+            self.set_double("LineTo", *items[0])
         return self
 
     def set_raw(self, prop: str, raw_value: str) -> VBABuilder:

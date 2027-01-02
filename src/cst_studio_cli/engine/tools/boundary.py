@@ -33,6 +33,16 @@ def _cst_boundary_type(value: str) -> str:
     return _CST_BOUNDARY_FACE.get(value, value)
 
 
+_LATTICE_DEFAULT_ANGLE = {"hexagonal": 60, "rectangular": 90}
+
+
+def _require_lattice_angle(angle_deg: Any, lattice: str) -> None:
+    angle = _numeric_value(angle_deg)
+    expected = _LATTICE_DEFAULT_ANGLE[lattice]
+    if angle is not None and abs(angle - expected) > 1e-9:
+        raise ValueError(f"{lattice} lattice requires angle_deg={expected}")
+
+
 def boundary_conditions_block(
     x_min: str, x_max: str, y_min: str, y_max: str, z_min: str, z_max: str,
     x_symmetry: str, y_symmetry: str, z_symmetry: str,
@@ -192,9 +202,7 @@ class UnitCellInput(ProjectInput):
             if self.lattice not in (None, "hexagonal"):
                 raise ValueError("period is only valid for lattice 'hexagonal'")
             if "angle_deg" in explicit and self.angle_deg is not None:
-                angle = _numeric_value(self.angle_deg)
-                if angle is not None and abs(angle - 60.0) > 1e-9:
-                    raise ValueError("hexagonal lattice requires angle_deg=60")
+                _require_lattice_angle(self.angle_deg, "hexagonal")
             self.ds1 = self.period
             self.ds2 = self.period
             self.lattice = "hexagonal"
@@ -205,20 +213,11 @@ class UnitCellInput(ProjectInput):
                 "(or pass period for a hexagonal lattice)"
             )
 
-        if self.lattice == "hexagonal":
+        if self.lattice in _LATTICE_DEFAULT_ANGLE:
             if "angle_deg" in explicit and self.angle_deg is not None:
-                angle = _numeric_value(self.angle_deg)
-                if angle is not None and abs(angle - 60.0) > 1e-9:
-                    raise ValueError("hexagonal lattice requires angle_deg=60")
+                _require_lattice_angle(self.angle_deg, self.lattice)
             if self.angle_deg is None:
-                self.angle_deg = 60
-        elif self.lattice == "rectangular":
-            if "angle_deg" in explicit and self.angle_deg is not None:
-                angle = _numeric_value(self.angle_deg)
-                if angle is not None and abs(angle - 90.0) > 1e-9:
-                    raise ValueError("rectangular lattice requires angle_deg=90")
-            if self.angle_deg is None:
-                self.angle_deg = 90
+                self.angle_deg = _LATTICE_DEFAULT_ANGLE[self.lattice]
         elif self.lattice == "rhombic":
             if self.angle_deg is None:
                 raise ValueError("rhombic lattice requires angle_deg")
@@ -349,7 +348,7 @@ def _unit_cell_boundary_block(args: UnitCellInput) -> str:
         .set("Ymax", "unit cell")
     )
     if args.z_bc != "keep":
-        z_bc = "expanded open" if args.z_bc == "expanded_open" else args.z_bc
+        z_bc = _cst_boundary_type(args.z_bc)
         builder.set("Zmin", z_bc).set("Zmax", z_bc)
     builder.set("Xsymmetry", "none").set("Ysymmetry", "none").set("Zsymmetry", "none")
     builder.set("ApplyInAllDirections", "False")
@@ -360,18 +359,17 @@ def _unit_cell_boundary_block(args: UnitCellInput) -> str:
     builder.set_double("SetPeriodicBoundaryAngles", 0.0, 0.0)
     builder.set("SetPeriodicBoundaryAnglesDirection", "outward")
     builder.set_bool("UnitCellFitToBoundingBox", args.fit_to_bounding_box)
-    if args.fit_to_bounding_box:
-        ds1: Any = 0
-        ds2: Any = 0
-        angle: Any = 90
-    else:
-        ds1 = args.ds1
-        ds2 = args.ds2
-        angle = args.angle_deg
+    ds1, ds2, angle = _lattice_values(args)
     builder.set_value("UnitCellDs1", ds1)
     builder.set_value("UnitCellDs2", ds2)
     builder.set_value("UnitCellAngle", angle)
     return builder.build()
+
+
+def _lattice_values(args: UnitCellInput) -> tuple[Any, Any, Any]:
+    if args.fit_to_bounding_box:
+        return 0, 0, 90
+    return args.ds1, args.ds2, args.angle_deg
 
 
 def _unit_cell_vba(args: UnitCellInput) -> str:
@@ -394,14 +392,7 @@ def _unit_cell_vba(args: UnitCellInput) -> str:
 def unit_cell(args: UnitCellInput, ctx: ToolContext) -> dict[str, Any]:
     code = _unit_cell_vba(args)
     result = add_history(ctx, args.project_path, "set unit cell boundary", code)
-    if args.fit_to_bounding_box:
-        ds1: Any = 0
-        ds2: Any = 0
-        angle: Any = 90
-    else:
-        ds1 = args.ds1
-        ds2 = args.ds2
-        angle = args.angle_deg
+    ds1, ds2, angle = _lattice_values(args)
     result["unit_cell"] = {
         "fit_to_bounding_box": args.fit_to_bounding_box,
         "lattice": args.lattice,

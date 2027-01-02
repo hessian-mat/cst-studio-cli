@@ -98,6 +98,21 @@ def to_scaler(text: Any) -> Any:
         return stripped
 
 
+def validate_frequency_range(
+    f_min: Any, f_max: Any, *, f_min_must_be_positive: bool = False
+) -> None:
+    try:
+        low = float(f_min)
+        high = float(f_max)
+    except (TypeError, ValueError):
+        return
+    if high <= 0 or low < 0 or (f_min_must_be_positive and low == 0):
+        rule = "> 0" if f_min_must_be_positive else ">= 0"
+        raise ValueError(f"f_min must be {rule} and f_max must be > 0")
+    if low >= high:
+        raise ValueError(f"f_min ({f_min}) must be less than f_max ({f_max})")
+
+
 def query_line(ctx: ToolContext, lines: list[str] | str) -> list[str]:
     code = "\n".join(lines) if not isinstance(lines, str) else lines
     return ctx.require_executor().query(code)
@@ -190,4 +205,5 @@ __all__ = [
     "show_vba",
     "start_blocking",
     "to_scaler",
+    "validate_frequency_range",
 ]

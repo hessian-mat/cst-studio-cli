@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import re
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Iterator, Literal
 
 from pydantic import Field, model_validator
 
@@ -70,7 +71,7 @@ class ResultGetInput(OfflineResultInput):
     def _check_type(self) -> "ResultGetInput":
         path = _normalize_path(self.result_path)
         result_type = _classify(path)[1]
-        is_monitor = result_type == "farfield" and len(path.split("\\")) == 2
+        is_monitor = _is_farfield_monitor(path)
         if result_type != "curve":
             if self.run_id != 0:
                 raise ValueError("run_id only applies to 1D curve results")
@@ -232,7 +233,7 @@ class ResultExportInput(ProjectInput):
             )
         path = _normalize_path(self.result_path)
         result_type = _classify(path)[1]
-        is_monitor = result_type == "farfield" and len(path.split("\\")) == 2
+        is_monitor = _is_farfield_monitor(path)
         if self.file_format == "ffs" and not is_monitor:
             raise ValueError("file_format='ffs' is only valid for far-field monitor nodes")
         if self.file_format == "ascii" and is_monitor:
@@ -276,6 +277,11 @@ def _normalize_path(result_path: str) -> str:
     else:
         path = path.replace("/", "\\")
     return path.strip("\\")
+
+
+def _is_farfield_monitor(result_path: str) -> bool:
+    path = _normalize_path(result_path)
+    return _classify(path)[1] == "farfield" and len(path.split("\\")) == 2
 
 
 def _classify(result_path: str) -> tuple[str, str]:
@@ -595,6 +601,24 @@ def _touchstone_vba(target: Path, args: ResultExportInput) -> str:
     return "\n".join(lines)
 
 
+@contextlib.contextmanager
+def _read_temp_export(
+    ctx: ToolContext,
+    project_path: str,
+    code: str,
+    temp_csv: Path,
+    missing_message: str,
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    try:
+        executed = execute_now(ctx, project_path, code, validate=True)
+        if not temp_csv.is_file():
+            raise RuntimeError(missing_message)
+        yield temp_csv.read_text(encoding="utf-8", errors="replace"), executed
+    finally:
+        with contextlib.suppress(OSError):
+            temp_csv.unlink(missing_ok=True)
+
+
 def _live_table_payload(
     args: ProjectInput, ctx: ToolContext, result_path: str, result_type: str
 ) -> dict[str, Any]:
@@ -604,25 +628,22 @@ def _live_table_payload(
          "step_z": _FIELD_DEFAULT_SAMPLES}
         if result_type == "field" else {}
     )
-    try:
-        code = ascii_export_vba(
-            result_path,
-            temp_csv,
-            mode="FixedNumber",
-            file_type="csv",
-            csv_separator=",",
-            **field_steps,
-        )
-        executed = execute_now(ctx, args.project_path, code, validate=True)
-        if not temp_csv.is_file():
-            raise RuntimeError(f"CST did not produce an ASCII export for {result_path!r}")
-        text = temp_csv.read_text(encoding="utf-8", errors="replace")
-    finally:
-        try:
-            temp_csv.unlink(missing_ok=True)
-        except OSError:
-            pass
-    header, rows = _parse_numeric_table(text)
+    code = ascii_export_vba(
+        result_path,
+        temp_csv,
+        mode="FixedNumber",
+        file_type="csv",
+        csv_separator=",",
+        **field_steps,
+    )
+    with _read_temp_export(
+        ctx,
+        args.project_path,
+        code,
+        temp_csv,
+        f"CST did not produce an ASCII export for {result_path!r}",
+    ) as (text, executed):
+        header, rows = _parse_numeric_table(text)
     payload: dict[str, Any] = {
         "project_path": cst_core.abs_project_path(args.project_path),
         "type": result_type,
@@ -642,18 +663,15 @@ def _farfield_grid_payload(
 ) -> dict[str, Any]:
     quantity = args.quantity or "realized_gain"
     temp_csv = Path(tempfile.gettempdir()) / f"cst_farfield_{uuid.uuid4().hex}.csv"
-    try:
-        code = _farfield_grid_vba(result_path, temp_csv, quantity)
-        executed = execute_now(ctx, args.project_path, code, validate=True)
-        if not temp_csv.is_file():
-            raise RuntimeError(f"CST did not export far-field data for {result_path!r}")
-        text = temp_csv.read_text(encoding="utf-8", errors="replace")
-    finally:
-        try:
-            temp_csv.unlink(missing_ok=True)
-        except OSError:
-            pass
-    header, rows = _parse_numeric_table(text)
+    code = _farfield_grid_vba(result_path, temp_csv, quantity)
+    with _read_temp_export(
+        ctx,
+        args.project_path,
+        code,
+        temp_csv,
+        f"CST did not export far-field data for {result_path!r}",
+    ) as (text, executed):
+        header, rows = _parse_numeric_table(text)
     thetas = sorted({row[0] for row in rows if len(row) >= 8})
     phis = sorted({row[1] for row in rows if len(row) >= 8})
     payload: dict[str, Any] = {
@@ -751,7 +769,7 @@ def result_get(args: ResultGetInput, ctx: ToolContext) -> dict[str, Any]:
             max_points=args.max_points,
         )
         payload["type"] = "curve"
-    elif result_type == "farfield" and path.count("\\") == 1:
+    elif _is_farfield_monitor(path):
         payload = _farfield_grid_payload(args, ctx, path)
     else:
         payload = _live_table_payload(args, ctx, path, result_type)
@@ -786,7 +804,7 @@ def result_export(args: ResultExportInput, ctx: ToolContext) -> dict[str, Any]:
     path = _normalize_path(str(args.result_path))
     _, result_type = _classify(path)
     if result_type == "farfield":
-        is_monitor = path.count("\\") == 1
+        is_monitor = _is_farfield_monitor(path)
         if args.file_format == "ffs":
             code = _farfield_source_vba(path, target)
         elif is_monitor:

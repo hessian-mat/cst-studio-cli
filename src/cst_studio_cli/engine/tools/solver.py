@@ -7,7 +7,14 @@ from typing import Any, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ..vba import VBABuilder, vba_dimension, vba_string_literal
-from .helper import add_history, parse_kv_rows, query_kv_lines, query_line, to_scaler
+from .helper import (
+    add_history,
+    parse_kv_rows,
+    query_kv_lines,
+    query_line,
+    to_scaler,
+    validate_frequency_range,
+)
 from .registry import Dimension, ProjectInput, ToolContext, tool
 
 SolverType = Literal[
@@ -160,6 +167,7 @@ _STIMULATION_TARGET_MAP = {
 }
 _FD_MESH_MAP = {"tetrahedral": "Tetrahedral", "hexahedral": "Hexahedral"}
 _MULTILAYER_SWEEP_MAP = {"interpolated": "General purpose", "discrete": "Discrete samples only"}
+_FD_SWEEP_MAP = {**_MULTILAYER_SWEEP_MAP, "general_purpose": "General purpose"}
 _PRECONDITIONER_MAP = {"ilu": "Type 1", "multilevel": "Type 2"}
 
 
@@ -244,15 +252,7 @@ class FrequencyDomainInput(ProjectInput):
 
     @model_validator(mode="after")
     def _check_range(self) -> "FrequencyDomainInput":
-        try:
-            low = float(self.f_min)
-            high = float(self.f_max)
-        except (TypeError, ValueError):
-            return self
-        if low < 0 or high <= 0:
-            raise ValueError("f_min must be >= 0 and f_max must be > 0")
-        if low >= high:
-            raise ValueError(f"f_min ({self.f_min}) must be less than f_max ({self.f_max})")
+        validate_frequency_range(self.f_min, self.f_max)
         return self
 
 
@@ -293,15 +293,7 @@ class MultilayerInput(ProjectInput):
 
     @model_validator(mode="after")
     def _check_range(self) -> "MultilayerInput":
-        try:
-            low = float(self.f_min)
-            high = float(self.f_max)
-        except (TypeError, ValueError):
-            return self
-        if low < 0 or high <= 0:
-            raise ValueError("f_min must be >= 0 and f_max must be > 0")
-        if low >= high:
-            raise ValueError(f"f_min ({self.f_min}) must be less than f_max ({self.f_max})")
+        validate_frequency_range(self.f_min, self.f_max)
         return self
 
 
@@ -395,18 +387,13 @@ def solver_time_domain(args: TimeDomainInput, ctx: ToolContext) -> dict[str, Any
     description="Configure the frequency-domain solver.",
 )
 def solver_frequency_domain(args: FrequencyDomainInput, ctx: ToolContext) -> dict[str, Any]:
-    sweep_map = {
-        "interpolated": "General purpose",
-        "general_purpose": "General purpose",
-        "discrete": "Discrete samples only",
-    }
     f_min = vba_dimension(args.f_min, "f_min")
     f_max = vba_dimension(args.f_max, "f_max")
     samples = vba_dimension(args.num_samples, "num_samples")
     builder = (
         VBABuilder("FDSolver")
         .call("Reset")
-        .call_with_args("SetMethod", _FD_MESH_MAP[args.mesh_type], sweep_map[args.sweep_type])
+        .call_with_args("SetMethod", _FD_MESH_MAP[args.mesh_type], _FD_SWEEP_MAP[args.sweep_type])
         .set_value("AccuracyTet", args.accuracy)
         .set_value("AccuracyHex", args.accuracy)
         .set_value("FrequencySamples", args.num_samples)
@@ -547,26 +534,25 @@ def solver_info(args: SolverInfoInput, ctx: ToolContext) -> dict[str, Any]:
         key: (value if key == "solver_type" else to_scaler(value))
         for key, value in values.items()
     }
-    if parsed.get("solver_type") == "HF Frequency Domain":
-        fd = _fd_solver_config(args.project_path)
-        if fd is not None:
-            if fd["solver_samples"] is not None:
-                parsed["n_frequency_samples"] = fd["solver_samples"]
-                errors.pop("n_frequency_samples", None)
-            for source_key, output_key in (
-                ("frequency_samples", "fd_frequency_samples"),
-                ("result_data_samples", "fd_result_data_samples"),
-                ("mesh_type", "fd_mesh_type"),
-                ("sweep_type", "fd_sweep_type"),
-            ):
-                if fd[source_key] is not None:
-                    parsed[output_key] = fd[source_key]
+    fd = _fd_solver_config(args.project_path)
+    fd_samples = fd["solver_samples"] if fd is not None else None
+    if parsed.get("solver_type") == "HF Frequency Domain" and fd is not None:
+        for source_key, output_key in (
+            ("frequency_samples", "fd_frequency_samples"),
+            ("result_data_samples", "fd_result_data_samples"),
+            ("mesh_type", "fd_mesh_type"),
+            ("sweep_type", "fd_sweep_type"),
+        ):
+            if fd[source_key] is not None:
+                parsed[output_key] = fd[source_key]
     samples = parsed.get("n_frequency_samples")
-    if not isinstance(samples, (int, float)) or samples <= 0:
-        fallback = _fd_solver_config(args.project_path)
-        if fallback is not None and fallback["solver_samples"] is not None:
-            parsed["n_frequency_samples"] = fallback["solver_samples"]
-            errors.pop("n_frequency_samples", None)
+    if fd_samples is not None and (
+        parsed.get("solver_type") == "HF Frequency Domain"
+        or not isinstance(samples, (int, float))
+        or samples <= 0
+    ):
+        parsed["n_frequency_samples"] = fd_samples
+        errors.pop("n_frequency_samples", None)
     ports = parsed.get("number_of_ports")
     if not isinstance(ports, (int, float)) or ports <= 0:
         fallback = _port_count_from_tree(ctx, args.project_path)

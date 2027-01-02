@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from ...vba import (
     VBABuilder,
@@ -34,6 +34,15 @@ _EXTRUDE_PLANES = {
     "y": ((1, 0, 0), (0, 0, -1)),
 }
 _ORIGIN_AXIS = {"z": 2, "x": 0, "y": 1}
+
+
+def _check_segment_count(value: int) -> int:
+    if value != 0 and value < 3:
+        raise ValueError("segments must be 0 or at least 3")
+    return value
+
+
+Segments = Annotated[int, AfterValidator(_check_segment_count)]
 
 
 def _signed_area(points: list[tuple[float, float]]) -> float:
@@ -196,10 +205,7 @@ def extrude_block(
     builder.set_triple("Origin", *origin)
     builder.set_triple("Uvector", *u_vec)
     builder.set_triple("Vvector", *v_vec)
-    builder.set_double("Point", *points[0])
-    for point in points[1:]:
-        builder.set_double("LineTo", *point)
-    builder.set_double("LineTo", *points[0])
+    builder.polyline(points, close=True)
     return builder.call("Create").build()
 
 
@@ -285,10 +291,7 @@ def rotate_profile_block(
         .set_bool("DeleteBaseFaceSolid", delete_base_face)
         .set_bool("ClearPickedFace", clear_picked_face)
     )
-    builder.set_double("Point", *points[0])
-    for point in points[1:]:
-        builder.set_double("LineTo", *point)
-    builder.set_double("LineTo", *points[0])
+    builder.polyline(points, close=True)
     return builder.call("Create").build()
 
 
@@ -658,6 +661,18 @@ class RotateInput(ShapeInput):
 )
 def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
     origin = (args.origin_x, args.origin_y, args.origin_z)
+    shared_options = {
+        "angle": args.angle,
+        "height": args.height,
+        "radius_ratio": args.radius_ratio,
+        "steps": args.steps,
+        "segmented_profile": args.segmented_profile,
+        "split_closed_edges": args.split_closed_edges,
+        "simplify_solid": args.simplify_solid,
+        "use_advanced_segmented_rotation": args.use_advanced_segmented_rotation,
+        "delete_base_face": args.delete_base_face,
+        "clear_picked_face": args.clear_picked_face,
+    }
     if args.face is not None:
         component, solid, face_id = resolve_face_specs(ctx, [args.face])[0]
         delta = _ROTATE_AXIS_DIR[args.axis]
@@ -681,19 +696,7 @@ def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
             (
                 f"Define Rotate:{args.name}",
                 rotate_picks_block(
-                    args.name,
-                    args.component,
-                    args.material,
-                    angle=args.angle,
-                    height=args.height,
-                    radius_ratio=args.radius_ratio,
-                    steps=args.steps,
-                    segmented_profile=args.segmented_profile,
-                    split_closed_edges=args.split_closed_edges,
-                    simplify_solid=args.simplify_solid,
-                    use_advanced_segmented_rotation=args.use_advanced_segmented_rotation,
-                    delete_base_face=args.delete_base_face,
-                    clear_picked_face=args.clear_picked_face,
+                    args.name, args.component, args.material, **shared_options
                 ),
             ),
         ]
@@ -710,19 +713,10 @@ def create_rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
                 args.component,
                 args.material,
                 ring,
-                angle=args.angle,
                 start_angle=args.start_angle,
-                height=args.height,
-                radius_ratio=args.radius_ratio,
                 origin=origin,
                 axis=args.axis,
-                steps=args.steps,
-                segmented_profile=args.segmented_profile,
-                split_closed_edges=args.split_closed_edges,
-                simplify_solid=args.simplify_solid,
-                use_advanced_segmented_rotation=args.use_advanced_segmented_rotation,
-                delete_base_face=args.delete_base_face,
-                clear_picked_face=args.clear_picked_face,
+                **shared_options,
             ),
         )
     ]
@@ -774,13 +768,7 @@ class CircleInput(ProjectInput):
     radius: PositiveDimension = Field(description="Circle radius on the working plane.")
     center_x: Dimension = Field(default=0, description="Center X on the working plane.")
     center_y: Dimension = Field(default=0, description="Center Y on the working plane.")
-    segments: int = Field(default=0, description="Segments (0 = smooth, or >= 3).")
-
-    @model_validator(mode="after")
-    def _check_segments(self) -> "CircleInput":
-        if self.segments != 0 and self.segments < 3:
-            raise ValueError("segments must be 0 or at least 3")
-        return self
+    segments: Segments = Field(default=0, description="Segments (0 = smooth, or >= 3).")
 
 
 def circle_block(
@@ -828,13 +816,7 @@ class EllipseInput(ProjectInput):
     y_radius: PositiveDimension = Field(description="Radius in the Y direction.")
     center_x: Dimension = Field(default=0, description="Center X on the working plane.")
     center_y: Dimension = Field(default=0, description="Center Y on the working plane.")
-    segments: int = Field(default=0, description="Segments (0 = smooth, or >= 3).")
-
-    @model_validator(mode="after")
-    def _check_segments(self) -> "EllipseInput":
-        if self.segments != 0 and self.segments < 3:
-            raise ValueError("segments must be 0 or at least 3")
-        return self
+    segments: Segments = Field(default=0, description="Segments (0 = smooth, or >= 3).")
 
 
 @tool(
@@ -918,10 +900,7 @@ def create_spline(args: SplineInput, ctx: ToolContext) -> dict[str, Any]:
         .set("Name", args.name)
         .set("Curve", args.curve_container)
     )
-    builder.set_double("Point", *args.points[0])
-    for point in args.points[1:]:
-        builder.set_double("LineTo", *point)
-    code = builder.call("Create").build()
+    code = builder.polyline(args.points).call("Create").build()
     return add_history(ctx, args.project_path, f"Define Spline:{args.name}", code)
 
 

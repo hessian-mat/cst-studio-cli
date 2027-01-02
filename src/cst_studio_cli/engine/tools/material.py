@@ -708,6 +708,19 @@ def _is_builtin_material(name: str, material_type: str) -> bool:
     )
 
 
+def _material_properties(
+    entry: dict[str, Any], history: dict[str, dict[str, Any]]
+) -> tuple[dict[str, Any], bool]:
+    history_params = _find_history_parameters(history, entry["name"])
+    properties: dict[str, Any] = {}
+    if history_params is not None:
+        properties.update(history_params)
+    properties.update(entry["properties"])
+    if entry["type"]:
+        properties["type"] = entry["type"]
+    return properties, history_params is not None
+
+
 @tool(
     path=("material", "list"),
     description="List materials from the installed CST library, bundled database, or current project.",
@@ -715,8 +728,7 @@ def _is_builtin_material(name: str, material_type: str) -> bool:
 def material_list(args: MaterialListInput, ctx: ToolContext) -> dict[str, Any]:
     if args.source == "project":
         project_path = args.project_path
-        if project_path is None:
-            raise ValueError("project_path is required when source='project'")
+        assert project_path is not None  # enforced by _check_project_source
         with_properties = args.detail != "names"
         entries, warnings = _query_project_materials(
             ctx, project_path, with_properties=with_properties
@@ -730,13 +742,7 @@ def material_list(args: MaterialListInput, ctx: ToolContext) -> dict[str, Any]:
                 "builtin": _is_builtin_material(entry["name"], entry["type"]),
             }
             if with_properties:
-                properties: dict[str, Any] = {}
-                history_params = _find_history_parameters(history, entry["name"])
-                if history_params is not None:
-                    properties.update(history_params)
-                properties.update(entry["properties"])
-                if entry["type"]:
-                    properties["type"] = entry["type"]
+                properties, _has_history = _material_properties(entry, history)
                 if args.detail == "summary":
                     properties = {
                         key: value
@@ -799,8 +805,7 @@ def material_info(args: MaterialInfoInput, ctx: ToolContext) -> dict[str, Any]:
     )
     if use_project:
         project_path = args.project_path
-        if project_path is None:
-            raise ValueError("project_path is required when source='project'")
+        assert project_path is not None  # enforced by _check_source or inferred from project_path
         entries, warnings = _query_project_materials(
             ctx, project_path, with_properties=True
         )
@@ -814,19 +819,13 @@ def material_info(args: MaterialInfoInput, ctx: ToolContext) -> dict[str, Any]:
                 f"Material '{args.name}' not found in project; available: {available}"
             )
         history = _load_project_material_history(project_path)
-        history_params = _find_history_parameters(history, target["name"])
-        properties: dict[str, Any] = {}
-        if history_params is not None:
-            properties.update(history_params)
-        properties.update(target["properties"])
-        if target["type"]:
-            properties["type"] = target["type"]
+        properties, has_history = _material_properties(target, history)
         data: dict[str, Any] = {
             "name": target["name"],
             "source": "project",
             "category": "project",
             "type": target["type"],
-            "definition_source": "live+history" if history_params is not None else "live",
+            "definition_source": "live+history" if has_history else "live",
             "properties": properties,
         }
         if warnings:

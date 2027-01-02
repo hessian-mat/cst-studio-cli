@@ -286,24 +286,26 @@ def _environment_for(environment: Any) -> Any:
     return environment
 
 
-def attach_project(project_path: str, environment: Any = None) -> Any:
-    path = abs_project_path(project_path)
-    expected = normalize_project_path(path)
-    design_environment = _environment_for(environment)
-    open_paths = list_open_projects(design_environment)
-    match = next(
-        (
-            candidate
-            for candidate in open_paths
-            if normalize_project_path(candidate) == expected
-        ),
-        None,
-    )
-    if match is None:
+def _require_open_project(open_paths: list[str], project_path: str) -> str:
+    expected = normalize_project_path(project_path)
+    if not any(normalize_project_path(item) == expected for item in open_paths):
         raise RuntimeError(
-            f"expected project is not open in CST: {path}; "
+            f"expected project is not open in CST: {project_path}; "
             f"open projects: {open_paths}"
         )
+    return expected
+
+
+def attach_project(project_path: str, environment: Any = None) -> Any:
+    path = abs_project_path(project_path)
+    design_environment = _environment_for(environment)
+    open_paths = list_open_projects(design_environment)
+    expected = _require_open_project(open_paths, path)
+    match = next(
+        candidate
+        for candidate in open_paths
+        if normalize_project_path(candidate) == expected
+    )
     active = _active_project(design_environment)
     if active is not None:
         filename = project_filename(active)
@@ -457,19 +459,11 @@ def verify_sole_open_project(
     project_path: str, environment: Any = None
 ) -> dict[str, Any]:
     path = abs_project_path(project_path)
-    expected = normalize_project_path(path)
     design_environment = _environment_for(environment)
     open_paths = list_open_projects(design_environment)
-    normalized = [normalize_project_path(item) for item in open_paths]
-    if expected not in normalized:
-        raise RuntimeError(
-            f"expected project is not open in CST: {path}; "
-            f"open projects: {open_paths}"
-        )
+    expected = _require_open_project(open_paths, path)
     others = [
-        item
-        for item, norm in zip(open_paths, normalized)
-        if norm != expected
+        item for item in open_paths if normalize_project_path(item) != expected
     ]
     if others:
         raise RuntimeError(

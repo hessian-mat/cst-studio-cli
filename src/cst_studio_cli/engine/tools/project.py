@@ -8,7 +8,7 @@ from ..core import backup as backup_core
 from ..core import capture as capture_core
 from ..core import cst as cst_core
 from ..vba import VBABuilder, vba_bool, vba_dimension, vba_escape
-from .helper import add_history, query_line
+from .helper import add_history, query_line, validate_frequency_range
 from .registry import Dimension, ProjectInput, ToolContext, ToolInput, tool
 
 LengthUnit = Literal["nm", "um", "mm", "cm", "m", "mil", "in", "ft"]
@@ -128,15 +128,7 @@ class ProjectFrequencyInput(ProjectInput):
 
     @model_validator(mode="after")
     def _check_range(self) -> "ProjectFrequencyInput":
-        try:
-            low = float(self.f_min)
-            high = float(self.f_max)
-        except (TypeError, ValueError):
-            return self
-        if low <= 0 or high <= 0:
-            raise ValueError("f_min and f_max must be positive")
-        if low >= high:
-            raise ValueError(f"f_min ({self.f_min}) must be less than f_max ({self.f_max})")
+        validate_frequency_range(self.f_min, self.f_max, f_min_must_be_positive=True)
         return self
 
 

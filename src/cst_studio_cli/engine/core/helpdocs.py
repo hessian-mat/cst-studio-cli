@@ -255,11 +255,7 @@ def read_help(
         raise ValueError("offset must be non-negative")
     if max_chars <= 0:
         raise ValueError("max_chars must be positive")
-    parser = _TextOnly()
-    parser.feed(path.read_text(encoding="utf-8", errors="replace"))
-    parser.close()
-    text = re.sub(r"[ \t]+", " ", "".join(parser.parts))
-    text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    _title, text = _html_to_text(path.read_text(encoding="utf-8", errors="replace"))
     end = offset + max_chars
     return {
         "source": str(path),

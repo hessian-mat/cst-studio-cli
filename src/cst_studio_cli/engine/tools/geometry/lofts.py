@@ -77,6 +77,24 @@ def _temp_name(prefix: str, name: str) -> str:
     return temp
 
 
+def _profile_step(
+    profile_name: str,
+    component: str,
+    material: str,
+    x_min: Any,
+    x_max: Any,
+    y_min: Any,
+    y_max: Any,
+    z: Any,
+) -> tuple[str, str]:
+    return (
+        f"Define Profile:{profile_name}",
+        profile_brick_block(
+            profile_name, component, material, x_min, x_max, y_min, y_max, z
+        ),
+    )
+
+
 class CreateLoftInput(ProjectInput):
     name: Name = Field(description="Loft solid name.")
     component: Name = Field(default="component1", description="Component name.")
@@ -159,19 +177,25 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
         p1 = _temp_name("_p1_", name)
         p2 = _temp_name("_p2_", name)
         steps: list[tuple[str, str]] = [
-            (
-                f"Define Profile:{p1}",
-                profile_brick_block(
-                    p1, component, material,
-                    args.x_min_start, args.x_max_start, args.y_min_start, args.y_max_start, args.z_start,
-                ),
+            _profile_step(
+                p1,
+                component,
+                material,
+                args.x_min_start,
+                args.x_max_start,
+                args.y_min_start,
+                args.y_max_start,
+                args.z_start,
             ),
-            (
-                f"Define Profile:{p2}",
-                profile_brick_block(
-                    p2, component, material,
-                    args.x_min_end, args.x_max_end, args.y_min_end, args.y_max_end, args.z_end,
-                ),
+            _profile_step(
+                p2,
+                component,
+                material,
+                args.x_min_end,
+                args.x_max_end,
+                args.y_min_end,
+                args.y_max_end,
+                args.z_end,
             ),
             (
                 "Pick:loft faces",
@@ -201,28 +225,28 @@ def create_loft(args: CreateLoftInput, ctx: ToolContext) -> dict[str, Any]:
     ip2 = _temp_name("_ip2_", name)
     inner_loft = _temp_name("_il_", name)
     steps = [
-        (
-            f"Define Profile:{op1}",
-            profile_brick_block(
-                op1, component, material,
-                args.x_min_start, args.x_max_start, args.y_min_start, args.y_max_start, args.z_start,
-            ),
+        _profile_step(
+            op1,
+            component,
+            material,
+            args.x_min_start,
+            args.x_max_start,
+            args.y_min_start,
+            args.y_max_start,
+            args.z_start,
         ),
-        (
-            f"Define Profile:{op2}",
-            profile_brick_block(
-                op2, component, material,
-                args.x_min_end, args.x_max_end, args.y_min_end, args.y_max_end, args.z_end,
-            ),
+        _profile_step(
+            op2,
+            component,
+            material,
+            args.x_min_end,
+            args.x_max_end,
+            args.y_min_end,
+            args.y_max_end,
+            args.z_end,
         ),
-        (
-            f"Define Profile:{ip1}",
-            profile_brick_block(ip1, component, material, ix1, ix2, iy1, iy2, args.z_start),
-        ),
-        (
-            f"Define Profile:{ip2}",
-            profile_brick_block(ip2, component, material, jx1, jx2, jy1, jy2, args.z_end),
-        ),
+        _profile_step(ip1, component, material, ix1, ix2, iy1, iy2, args.z_start),
+        _profile_step(ip2, component, material, jx1, jx2, jy1, jy2, args.z_end),
         (
             "Pick:outer profile faces",
             pick_faces_code([(component, op2, "1"), (component, op1, "1")]),
