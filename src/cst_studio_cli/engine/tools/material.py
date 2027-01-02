@@ -10,7 +10,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from ..core import install
 from ..settings import CstSettings
-from ..vba import VBABuilder, vba_escape
+from ..vba import VBABuilder, vba_bool, vba_escape
 from .helper import add_history, query_line, to_scaler
 from .registry import EntityRef, Name, ProjectInput, ToolContext, ToolInput, tool
 
@@ -336,7 +336,7 @@ def material_create_vba(args: MaterialCreateInput) -> str:
             .set_value("Epsilon", args.epsilon)
             .set_value("Mu", args.mu)
             .set_value("TanD", args.tan_d_e)
-            .set("TanDGiven", "True" if args.tan_d_e > 0 else "False")
+            .set("TanDGiven", vba_bool(args.tan_d_e > 0))
             .set("TanDModel", "ConstTanD")
             .set("DispModelMu", "Gyrotropic")
             .set("UseSISystem", "False")
@@ -386,11 +386,11 @@ def material_create_vba(args: MaterialCreateInput) -> str:
         .set_value("Sigma", args.conductivity)
         .set_value("TanD", args.tan_d_e)
         .set_value("TanDFreq", 0.0)
-        .set("TanDGiven", "True" if args.tan_d_e > 0 else "False")
+        .set("TanDGiven", vba_bool(args.tan_d_e > 0))
         .set("TanDModel", "ConstTanD")
         .set_value("TanDM", args.tan_d_m)
         .set_value("TanDMFreq", 0.0)
-        .set("TanDMGiven", "True" if args.tan_d_m > 0 else "False")
+        .set("TanDMGiven", vba_bool(args.tan_d_m > 0))
         .call("Create")
         .build()
     )

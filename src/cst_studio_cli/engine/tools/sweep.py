@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, model_validator
 
 from ..core import simulation as simulation_core
 from ..core import sweep as sweep_core
@@ -14,9 +14,8 @@ from .helper import (
     results_present,
     start_blocking,
 )
+from .parameter import ParamName
 from .registry import ProjectInput, ToolContext, tool
-
-ParamName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
 
 SimulationType = Literal["transient", "frequency-domain", "eigenmode"]
 

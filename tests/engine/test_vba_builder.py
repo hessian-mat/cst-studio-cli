@@ -4,9 +4,7 @@ import pytest
 
 from cst_studio_cli.engine.vba import (
     VBABuilder,
-    VBAScript,
     VbaValidationError,
-    component_name_pair,
     solid_ref,
 )
 
@@ -43,7 +41,7 @@ def test_builder_renders_with_block() -> None:
 def test_builder_misc_properties() -> None:
     b = (
         VBABuilder("Probe")
-        .set_number("PortNumber", "2")
+        .set_value("PortNumber", "2")
         .set_bool("AutoLabel", True)
         .set_raw("Xpos", '"0"')
         .call_with_args("Add", "a", 'b"c')
@@ -104,28 +102,7 @@ def test_builder_rejects_injection_and_bad_values() -> None:
         VBABuilder("Brick").call_with_args("Add", 1)  # type: ignore[arg-type]
 
 
-def test_script_concatenates_blocks_comments_and_raw() -> None:
-    script = VBAScript()
-    script.add_comment("Define brick\nwith parameters")
-    script.add_block(VBABuilder("Brick").call("Reset").set("Name", "b1").call("Create"))
-    script.add_blank()
-    script.add_raw('Mesh.SetCreator "High Frequency"')
-    assert script.build() == (
-        "' Define brick with parameters\n"
-        "\n"
-        "With Brick\n"
-        "  .Reset\n"
-        '  .Name "b1"\n'
-        "  .Create\n"
-        "End With\n"
-        "\n"
-        '\nMesh.SetCreator "High Frequency"'
-    )
-    assert str(script) == script.build()
-
-
 def test_component_helpers() -> None:
-    assert component_name_pair("comp", "solid") == ("comp", "solid")
     assert solid_ref("comp", "solid") == "comp:solid"
     with pytest.raises(VbaValidationError):
         solid_ref("comp\nX", "solid")

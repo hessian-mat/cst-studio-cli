@@ -294,17 +294,11 @@ def create_discrete_face(args: DiscreteFacePortInput, ctx: ToolContext) -> dict[
 )
 def create_lumped(args: LumpedElementInput, ctx: ToolContext) -> dict[str, Any]:
     cst_type = "rlcparallel" if args.element_type == "rlc_parallel" else "rlcserial"
-    resistance: Any = 0
-    inductance: Any = 0
-    capacitance: Any = 0
-    if args.element_type == "r":
-        resistance = args.value
-    elif args.element_type == "l":
-        inductance = args.value
-    elif args.element_type == "c":
-        capacitance = args.value
-    else:
-        resistance = args.value
+    resistance: Any = (
+        args.value if args.element_type in ("r", "rlc_serial", "rlc_parallel") else 0
+    )
+    inductance: Any = args.value if args.element_type == "l" else 0
+    capacitance: Any = args.value if args.element_type == "c" else 0
     code = (
         VBABuilder("LumpedElement")
         .call("Reset")

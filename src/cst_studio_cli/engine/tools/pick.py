@@ -10,6 +10,7 @@ from ..vba import (
     validate_name,
     vba_escape,
     vba_int,
+    vba_string_literal,
 )
 from .helper import execute_now, parse_kv_rows, query_line, to_scaler
 from .registry import Dimension, EntityRef, PointSpec, ProjectInput, ToolContext, tool
@@ -109,7 +110,7 @@ CLEAR_PICKS_STEP: tuple[str, str] = ("Clear picks", "Pick.ClearAllPicks")
 
 
 def solid_literal(solid: str) -> str:
-    return '"' + vba_escape(solid, "solid") + '"'
+    return vba_string_literal(solid, "solid")
 
 
 def point_args(x: Any, y: Any, z: Any) -> str:
@@ -320,11 +321,11 @@ def _parse_pick_state(rows: list[str]) -> dict[str, Any]:
                     "z": to_scaler(parts[4]),
                 }
             )
-    for kind, key in (("edges", "edges"), ("faces", "faces"), ("points", "points")):
-        if state["counts"][kind] != len(state[key]):
+    for kind in ("edges", "faces", "points"):
+        if state["counts"][kind] != len(state[kind]):
             raise RuntimeError(
                 f"pick state is inconsistent: reported {state['counts'][kind]} "
-                f"{kind} but listed {len(state[key])}"
+                f"{kind} but listed {len(state[kind])}"
             )
     return state
 

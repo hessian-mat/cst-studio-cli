@@ -255,10 +255,6 @@ def _backup_failure_envelope(failure: _BackupFailed) -> dict[str, Any]:
     }
 
 
-def _env_record(env: dict[str, str]) -> dict[str, str]:
-    return dict(env)
-
-
 def run_batch_file(
     path_text: str,
     *,
@@ -337,7 +333,7 @@ def _run_batch(
 
     summary: dict[str, Any] = {
         "file": str(path),
-        "env": _env_record(env),
+        "env": dict(env),
         "total": len(planned),
         "succeeded": succeeded,
         "failed": failed,
@@ -371,7 +367,7 @@ def plan_batch_file(path_text: str, *, no_backup: bool = False) -> dict[str, Any
                     )
     return {
         "file": str(path),
-        "env": _env_record(env),
+        "env": dict(env),
         "total": len(planned),
         "backups": backups,
         "steps": [

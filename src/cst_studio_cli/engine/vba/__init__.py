@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .builder import VBABuilder, VBAScript, component_name_pair, solid_ref
+from .builder import VBABuilder, solid_ref
 from .executor import (
     ExecutionResult,
     VbaExecutionError,
@@ -27,11 +27,9 @@ from .safety import (
 __all__ = [
     "ExecutionResult",
     "VBABuilder",
-    "VBAScript",
     "VbaExecutionError",
     "VbaExecutor",
     "VbaValidationError",
-    "component_name_pair",
     "dimension_expression",
     "is_dimension_number",
     "solid_ref",

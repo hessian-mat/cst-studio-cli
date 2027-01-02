@@ -7,6 +7,7 @@ from .safety import (
     VbaValidationError,
     validate_name,
     validate_vba_input,
+    vba_bool,
     vba_dimension,
     vba_escape,
 )
@@ -48,9 +49,6 @@ class VBABuilder:
         self._with_block.append(f".{prop} {vba_dimension(value, prop)}")
         return self
 
-    def set_number(self, prop: str, value: Any) -> VBABuilder:
-        return self.set_value(prop, value)
-
     def set_double(self, prop: str, v1: Any, v2: Any) -> VBABuilder:
         _require_identifier(prop, "property")
         self._with_block.append(
@@ -78,7 +76,7 @@ class VBABuilder:
 
     def set_bool(self, prop: str, value: bool) -> VBABuilder:
         _require_identifier(prop, "property")
-        self._with_block.append(f'.{prop} "{"True" if value else "False"}"')
+        self._with_block.append(f'.{prop} "{vba_bool(value)}"')
         return self
 
     def set_raw(self, prop: str, raw_value: str) -> VBABuilder:
@@ -113,50 +111,6 @@ class VBABuilder:
         return self.build()
 
 
-class VBAScript:
-    def __init__(self) -> None:
-        self._blocks: list[str] = []
-
-    def add_block(self, builder: VBABuilder) -> VBAScript:
-        self._blocks.append(builder.build())
-        return self
-
-    def add_raw(self, code: str) -> VBAScript:
-        validate_vba_input(code)
-        self._blocks.append(code)
-        return self
-
-    def add_comment(self, comment: str) -> VBAScript:
-        flat = " ".join(comment.replace("\x00", " ").splitlines())
-        self._blocks.append(f"' {vba_escape(flat, 'comment')}")
-        return self
-
-    def add_blank(self) -> VBAScript:
-        self._blocks.append("")
-        return self
-
-    def build(self) -> str:
-        out = ""
-        for block in self._blocks:
-            if block == "":
-                if out:
-                    out += "\n"
-                continue
-            if out:
-                out += "\n\n"
-            out += block
-        return out
-
-    def __str__(self) -> str:
-        return self.build()
-
-
-def component_name_pair(component: str, solid: str) -> tuple[str, str]:
-    validate_name(component, "component")
-    validate_name(solid, "solid")
-    return component, solid
-
-
 def solid_ref(component: str, solid: str) -> str:
     validate_name(component, "component")
     validate_name(solid, "solid")
@@ -165,7 +119,5 @@ def solid_ref(component: str, solid: str) -> str:
 
 __all__ = [
     "VBABuilder",
-    "VBAScript",
-    "component_name_pair",
     "solid_ref",
 ]

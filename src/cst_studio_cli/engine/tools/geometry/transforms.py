@@ -4,13 +4,9 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from ...vba import VBABuilder
-from ..helper import add_history_batch
+from ...vba import VBABuilder, vba_bool
+from ..helper import add_history
 from ..registry import Dimension, EntityRef, ProjectInput, ToolContext, tool
-
-
-def _bool_str(value: bool) -> str:
-    return "True" if value else "False"
 
 
 def translate_block(
@@ -26,7 +22,7 @@ def translate_block(
         .call("Reset")
         .set("Name", solid)
         .set_triple("Vector", dx, dy, dz)
-        .set("MultipleObjects", _bool_str(copy))
+        .set("MultipleObjects", vba_bool(copy))
         .set("GroupObjects", "False")
         .set("Repetitions", "1")
         .call_with_args("Transform", "Shape", "Translate")
@@ -54,7 +50,7 @@ def rotate_block(
         .set("Origin", "Free")
         .set_triple("Center", center_x, center_y, center_z)
         .set_triple("Angle", ax, ay, az)
-        .set("MultipleObjects", _bool_str(copy))
+        .set("MultipleObjects", vba_bool(copy))
         .set("GroupObjects", "False")
         .set("Repetitions", "1")
         .call_with_args("Transform", "Shape", "Rotate")
@@ -86,7 +82,7 @@ def mirror_block(
         .set("Origin", "Free")
         .set_triple("Center", center_x, center_y, center_z)
         .set_triple("PlaneNormal", nx, ny, nz)
-        .set("MultipleObjects", _bool_str(copy))
+        .set("MultipleObjects", vba_bool(copy))
         .set("GroupObjects", "False")
         .set("Repetitions", "1")
         .call_with_args("Transform", "Shape", "Mirror")
@@ -112,7 +108,7 @@ def scale_block(
         .set("Origin", "Free")
         .set_triple("Center", center_x, center_y, center_z)
         .set_triple("ScaleFactor", scale_x, scale_y, scale_z)
-        .set("MultipleObjects", _bool_str(copy))
+        .set("MultipleObjects", vba_bool(copy))
         .set("GroupObjects", "False")
         .set("Repetitions", "1")
         .call_with_args("Transform", "Shape", "Scale")
@@ -139,8 +135,8 @@ def mirror_curve_block(
         .set("Origin", "Free")
         .set_triple("Center", center_x, center_y, center_z)
         .set_triple("PlaneNormal", plane_normal_x, plane_normal_y, plane_normal_z)
-        .set("MultipleObjects", _bool_str(multiple_objects))
-        .set("GroupObjects", _bool_str(group_objects))
+        .set("MultipleObjects", vba_bool(multiple_objects))
+        .set("GroupObjects", vba_bool(group_objects))
         .set("Repetitions", "1")
         .set("MultipleSelection", "False")
         .set("Destination", "")
@@ -205,9 +201,7 @@ class MirrorCurveInput(ProjectInput):
 )
 def translate(args: TranslateInput, ctx: ToolContext) -> dict[str, Any]:
     code = translate_block(args.solid, args.dx, args.dy, args.dz, copy=args.copy)
-    return add_history_batch(
-        ctx, args.project_path, [(f"transform translate: {args.solid}", code)]
-    )
+    return add_history(ctx, args.project_path, f"transform translate: {args.solid}", code)
 
 
 @tool(
@@ -224,9 +218,7 @@ def rotate(args: RotateInput, ctx: ToolContext) -> dict[str, Any]:
         center_z=args.center_z,
         copy=args.copy,
     )
-    return add_history_batch(
-        ctx, args.project_path, [(f"transform rotate: {args.solid}", code)]
-    )
+    return add_history(ctx, args.project_path, f"transform rotate: {args.solid}", code)
 
 
 @tool(
@@ -242,9 +234,7 @@ def mirror(args: MirrorInput, ctx: ToolContext) -> dict[str, Any]:
         center_z=args.center_z,
         copy=args.copy,
     )
-    return add_history_batch(
-        ctx, args.project_path, [(f"transform mirror: {args.solid}", code)]
-    )
+    return add_history(ctx, args.project_path, f"transform mirror: {args.solid}", code)
 
 
 @tool(
@@ -262,9 +252,7 @@ def scale(args: ScaleInput, ctx: ToolContext) -> dict[str, Any]:
         center_z=args.center_z,
         copy=args.copy,
     )
-    return add_history_batch(
-        ctx, args.project_path, [(f"transform scale: {args.solid}", code)]
-    )
+    return add_history(ctx, args.project_path, f"transform scale: {args.solid}", code)
 
 
 @tool(
@@ -283,9 +271,7 @@ def mirror_curve(args: MirrorCurveInput, ctx: ToolContext) -> dict[str, Any]:
         multiple_objects=args.multiple_objects,
         group_objects=args.group_objects,
     )
-    return add_history_batch(
-        ctx, args.project_path, [(f"transform curve: {args.curve}", code)]
-    )
+    return add_history(ctx, args.project_path, f"transform curve: {args.curve}", code)
 
 
 __all__ = [
